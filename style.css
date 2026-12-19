@@ -293,3 +293,124 @@ h2 {
   #result.live { margin-top: 11px; }
   #result.live .image { height: 106px; }
 }
+
+/* One paused simulator task, two ways of coaching it. */
+#compare { margin-top: clamp(18px,2.35vw,28px); }
+.compare-head, .pair-actions, .version-heading, .wording {
+  display: flex;
+  align-items: center;
+}
+.compare-head { gap: 14px; }
+.compare-head img { border-radius: 16px; }
+.summary { min-width: 0; flex: 1; }
+.summary p { color: #76e1ce; letter-spacing: .005em; font-size: .92rem; font-weight: 560; }
+#ordinal { margin-left: 7px; color: #b4b7bd; font-variant-numeric: tabular-nums; }
+#topic { color: #f7f7f8; font-size: clamp(1.25rem, 2.35vw, 1.72rem); margin: 5px 0 0; letter-spacing: -.025em; }
+.pair-actions { gap: 10px; }
+#compare button {
+  min-height: 43px;
+  font-weight: 600;
+  font-size: .92rem;
+  gap: 7px;
+  border-radius: 12px;
+  padding: 0 15px;
+}
+#both { background: #68dfcb; color: #102925; min-width: 122px; }
+#another { border: 1px solid #484a4d; color: #eaecee; }
+#another:hover { background: #2b2e31; }
+#compare button[data-play]:not(.running) rect, #compare button.running path { display: none; }
+.versions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0 0; }
+.version {
+  --voice: #cacee0;
+  border: 2px solid transparent;
+  background: #27282d;
+  border-radius: 21px;
+  padding: clamp(17px,2.1vw,26px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+#after { --voice: #70e4d0; background: #213331; }
+.version.audible { border-color: var(--voice); }
+.version-heading { justify-content: space-between; gap: 6px; }
+.version h3 { font-size: clamp(1rem,1.7vw,1.17rem); color: var(--voice); margin:0; letter-spacing: -.012em; }
+#compare .play-one {
+  min-height: 40px;
+  min-width: 86px;
+  font-size: .91rem;
+  padding: 0 12px;
+  background: #ffffff13;
+  color: #f5f6f8;
+  border-radius: 99px;
+}
+#compare .play-one:hover { background: #ffffff21; }
+#compare .version.audible .play-one { background: var(--voice); color: #172123; }
+.line { font-size: clamp(1.15rem,1.95vw,1.47rem); line-height: 1.32; font-weight: 520; letter-spacing: -.018em; text-wrap: pretty; flex: 1; }
+.delivery { display: grid; grid-template-columns: 1.07fr 1fr .9fr; gap: 4px; margin: 0; }
+.delivery dt { color: #b9bfc4; font-size: .8rem; margin-bottom: 5px; }
+.delivery dd { margin: 0; color: var(--voice); font-size: .99rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.signal { display: block; width: 100%; height: 32px; color: var(--voice); }
+.wording { align-items: baseline; gap: 11px; color: #d1d4d6; font-size: .99rem; line-height: 1.45; margin-top: 17px; }
+.wording strong { color: #70e4d0; font-weight: 600; }
+#pair-error { margin-top: 10px; color: #ffbdb2; }
+@media (max-width: 845px) {
+  .version { padding: 15px; gap: 15px; }
+  .version h3 { font-size: .98rem; }
+  #compare .play-one { min-width: 70px; font-size: .82rem; padding: 0 9px; }
+  .versions { gap: 11px; }
+  .line { font-size: 1.09rem; }
+  .delivery dd { font-size: .86rem; }
+  .delivery dt { font-size: .78rem; }
+  #topic { font-size: 1.29rem; }
+  #compare button { font-size: .85rem; padding: 0 11px; }
+  #both { min-width: 106px; }
+  .compare-head { gap: 10px; }
+  .wording { font-size: .92rem; }
+}
+@media (max-width: 700px) {
+  .versions { grid-template-columns: minmax(0, 1fr); margin-top: 11px; }
+  .version { padding: 12px 15px; gap: 10px; border-radius: 16px; }
+  .version h3 { font-size: 1.01rem; }
+  .line { font-size: 1.04rem; line-height: 1.32; }
+  .signal { height: 19px; }
+  .compare-head { flex-wrap: wrap; }
+  .compare-head img { width: 44px; height: 44px; border-radius: 11px; }
+  .summary p { font-size: .79rem; }
+  #topic { font-size: 1.16rem; margin-top: 3px; }
+  .pair-actions { width: 100%; gap: 8px; }
+  .pair-actions button { flex: 1; min-width: 0; min-height: 40px; }
+  .delivery dt { margin-bottom: 2px; font-size: .73rem; }
+  .delivery dd { font-size: .85rem; }
+  .wording { font-size: .87rem; margin: 12px 0 5px; gap: 8px; }
+  #compare .play-one { min-width: 76px; min-height: 40px; }
+}
+@media (max-width: 365px) {
+  #topic { font-size: 1.04rem; }
+  #compare button { padding: 0 7px; font-size: .8rem; }
+  .version { padding: 10px 12px; }
+  .line { font-size: .96rem; }
+  .version h3 { font-size: .93rem; }
+  .delivery dd { font-size: .79rem; }
+  .delivery dt { font-size: .71rem; }
+}
+
+/* Keep the same buttons under the pointer as a longer comparison opens. */
+@media (min-width: 846px) {
+  body { align-items: start; }
+  main { padding-top: max(30px, calc((100svh - 710px) / 2)); padding-bottom: 30px; }
+}
+@media (max-width: 700px) {
+  main:has(#compare:not([hidden])) { padding-top: 12px; padding-bottom: 12px; }
+  main:has(#compare:not([hidden])) #directions {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  main:has(#compare:not([hidden])) header { margin-bottom: 14px; }
+  #compare { margin-top: 14px; }
+  .version { gap: 8px; padding: 10px 13px; }
+  .wording { margin-top: 10px; }
+}

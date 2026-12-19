@@ -2,9 +2,13 @@
 
 [Try the demo](https://mikotokuroko.github.io/voice-coach-demo/)
 
-**Test buttons** let you choose one of eight spoken examples. Selecting a face stops camera mode and plays its example immediately. Confusion is a manual example only.
+**Choose a face** to hear a reply. Selecting any test button stops camera mode. The seven expression buttons each play one example.
 
-**Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching reply. Stop the voice with **Stop** or repeat it with **Play**. Use **Stop camera**, **Clear**, Escape, or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
+**Choose Confusion** to hear the same simulator task twice, first as a direct instruction and then as a coach might rephrase it if a learner were confused. Both scripts stay visible. Use **Play** on either version to listen to it alone, or **Play both** to compare them again. Click **Confusion** or **Next example** for another pair. Each shuffled round covers eight situations before any repeat. Confusion is a manual demonstration only.
+
+The cards show the intended tone and explain the change in wording. Pitch is the median frequency of the voiced parts of the recording in Hz. Pace is words per minute including pauses within each response. These measurements describe the coach’s audio. They say nothing about the learner.
+
+**Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching reply. Choose **Stop** to interrupt the voice or **Replay** to hear a completed reply again. Use **Stop camera**, **Clear**, Escape, or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
 
 ## Privacy and limits
 
@@ -21,7 +25,7 @@ The labels describe model outputs for visible expressions. They cannot establish
 
 ## Assets and local use
 
-The drawings are original synthetic illustrations. The English replies were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
+The drawings are original synthetic illustrations. The English replies were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The comparison clips use longer pauses and slower speech in the second reading. [Praat via Parselmouth](https://parselmouth.readthedocs.io/) adjusts its pitch up or down depending on the example. A short gap separates the two readings.
 
 The [upstream ONNX file](https://github.com/serengil/deepface_models/releases/download/v1.0/facial_expression_model_weights.onnx) has SHA-256 `2131942f16003c515f6b1fb09827f9eef111048f033bcc477fbb71f0d446f2a9`. The bundled version accepts channels-first input by removing the initial NHWC-to-NCHW transpose. All 16 parameter tensors are unchanged. See the [DeepFace license](engine/DEEPFACE-LICENSE.txt) and [upstream model notes](https://github.com/serengil/deepface_models).
 

@@ -9,7 +9,6 @@ const examples = {
   fear: {"reply":"Let’s take it one step at a time.","seconds":1.952,"bars":[3,3,12,26,32,37,39,38,30,11,5,23,26,23,15,16,20,25,35,32,25,7,13,28,35,29,20,13,14,20,21,21,24,29,33,32,32,33,37,37,32,26,24,23,20,11,28,31,30,26,11,5,16,28,22,22,26,23,11,11,19,14,16,27,27,23,22,20,17,17,16,13,15,17,14,12,6,5,4,3,3,2,2]},
   surprise: {"reply":"Would you like to see a replay?","seconds":1.615,"bars":[2,3,3,6,16,29,38,39,26,15,21,25,32,35,32,30,25,28,35,38,37,33,27,17,6,7,4,17,20,18,26,23,25,25,22,21,23,16,28,26,27,27,28,26,26,23,17,18,26,29,28,27,26,21,8,5,12,12,9,15,23,23,21,20,20,18,15,16,16,14,16,12,7,6,5,4,4,3,3,3,3,2,2]},
   disgust: {"reply":"Want to try a different example?","seconds":1.872,"bars":[3,3,4,19,24,32,36,38,39,35,32,32,31,26,17,10,26,27,20,16,27,33,31,29,29,29,31,30,30,29,29,24,13,11,21,30,23,15,8,24,31,32,22,13,14,12,27,33,31,30,30,28,22,17,16,24,29,24,31,28,28,30,29,28,22,8,5,15,21,18,18,12,13,14,7,5,4,4,3,3,3,2,2]},
-  confusion: {"reply":"Which part would you like me to explain again?","seconds":2.336,"bars":[3,3,14,29,39,39,17,9,23,25,16,4,12,15,15,36,39,34,33,28,21,8,13,28,32,18,20,28,33,28,24,29,34,32,28,20,5,7,25,30,30,27,12,20,15,25,27,24,15,5,21,26,26,21,7,10,23,28,29,30,32,32,33,31,24,9,20,24,22,17,17,16,12,16,14,15,9,5,3,3,3,2,2]}
 };
 const byID = name => document.getElementById(name);
 const choices = [...document.querySelectorAll('.pick')];
@@ -33,6 +32,7 @@ function progress(fraction) {
 }
 
 function stop(finished = false) {
+  comparison.stop();
   cancelAnimationFrame(animation);
   const prior = current;
   current = null;
@@ -59,10 +59,13 @@ function select(key) {
   selected = key;
   error.hidden = true;
   choices.forEach(button => button.setAttribute('aria-pressed', String(key === button.dataset.key)));
-  result.hidden = !key;
+  const comparing = key === 'confusion';
+  if (!comparing) comparison.hide();
+  result.hidden = !key || comparing;
   byID('empty').hidden = Boolean(key);
   clear.disabled = !key;
   if (!key) return;
+  if (comparing) { comparison.show(); return; }
   byID('portrait').src = 'art/' + key + '.png';
   showReply(key, false);
 }
@@ -86,6 +89,7 @@ function play() {
   stop();
   error.hidden = true;
   if (session) return speakLive(session, selected);
+  if (selected === 'confusion') return comparison.play();
   const audio = new Audio('audio/' + selected + '.wav');
   current = audio;
   setVerb('Stop');
@@ -116,11 +120,11 @@ clear.addEventListener('click', () => select(null));
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (session) endCamera(session);
-  else if (current) stop();
+  else stop();
 });
 function suspend() {
   if (session) endCamera(session);
-  else if (current) stop();
+  else stop();
 }
 window.addEventListener('pagehide', suspend);
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
