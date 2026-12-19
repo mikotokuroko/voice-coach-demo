@@ -8,9 +8,10 @@
   <meta name="description" content="Simulate confusion or anger to see how a coach adapts. Try live expression replies with on-device video.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=5">
-  <script src="compare.js?v=5" defer></script>
-  <script src="coach.js?v=5" defer></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="pitch.js?v=6" defer></script>
+  <script src="compare.js?v=6" defer></script>
+  <script src="coach.js?v=6" defer></script>
   <script src="camera.js?v=5" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
@@ -82,7 +83,7 @@
           </svg>
           <span>Disgust</span>
         </button>
-        <button type="button" class="pick" data-key="confusion" aria-pressed="false" title="Start a confusion scenario">
+        <button type="button" class="pick" data-key="confusion" aria-pressed="false" title="Try a pitch change on the second sentence">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#5bd8c7"/>
             <g fill="none" stroke="#292432" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M17 29Q28 17 40 25 M60 32 Q69 39 82 37 M31 64 Q51 72 69 72"/><path d="M30 40v5M69 48v3" stroke-width="10"/></g>
@@ -125,12 +126,11 @@
     <section id="compare" aria-labelledby="topic" hidden>
       <div class="compare-head">
         <div class="summary">
-          <p><span id="source" aria-live="polite"></span><span id="ordinal"></span></p>
+          <p><span id="source" aria-live="polite"></span></p>
           <h2 id="topic" aria-live="polite"></h2>
         </div>
         <div class="pair-actions">
           <button type="button" id="reset-pair" hidden>Reset</button>
-          <button type="button" id="another">Next example</button>
         </div>
       </div>
       <div class="versions">
@@ -168,6 +168,36 @@
       </div>
       <p class="wording" hidden><strong>Wording</strong><span id="word-change"></span></p>
       <p id="pair-error" role="alert" hidden></p>
+    </section>
+    <section id="pitch-test" aria-labelledby="pitch-topic" hidden>
+      <div class="compare-head">
+        <div class="summary">
+          <p>Confusion simulation<span id="ordinal"></span></p>
+          <h2 id="pitch-topic" aria-live="polite"></h2>
+        </div>
+        <div class="pair-actions"><button type="button" id="another">Next example</button></div>
+      </div>
+      <div class="versions">
+        <article class="version" id="sentence-one">
+          <h3>Sentence 1</h3>
+          <p class="line"></p>
+          <div class="frequency"><span>Original pitch</span><strong id="first-hz"></strong></div>
+        </article>
+        <article class="version" id="sentence-two">
+          <h3>Sentence 2</h3>
+          <p class="line"></p>
+          <div class="frequency"><span id="second-shift">Original pitch</span><strong id="second-hz"></strong></div>
+        </article>
+      </div>
+      <div class="trial-actions">
+        <button type="button" class="play-one" id="play-trial" aria-label="Play both sentences at normal pitch">
+          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
+            <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+          </svg>
+        </button>
+        <button type="button" id="confusion-cue" title="Simulate a signal during sentence 1">Confusion detected</button>
+        <p id="pitch-status" role="status"></p>
+      </div>
     </section>
     <p id="empty" role="status" hidden>Pick a face to play a new reply.</p>
   </main>

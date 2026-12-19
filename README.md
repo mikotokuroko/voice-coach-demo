@@ -1,12 +1,23 @@
 # Voice coach
 
-[Try the demo](https://mikotokuroko.github.io/voice-coach-demo/)
+[Try the pitch demo](https://mikotokuroko.github.io/voice-coach-demo/#confusion) or [open the main demo](https://mikotokuroko.github.io/voice-coach-demo/).
 
-The demo opens silently with **Angry** selected. Choose **Angry** or **Confusion** to see a simulator instruction. Use the triangle to hear the original, or select **Anger detected** or **Confusion detected** to simulate the event. The adapted response appears beside the original and plays automatically. Use each card’s playback button to replay or stop it. **Reset** restores the original instruction.
+## Confusion simulation
 
-**Angry** has one example. **Confusion** has eight scenarios. Choose **Next example** or click **Confusion** to draw another. Every shuffled round uses all eight before any repeat. The other six buttons each play a short reply. Any test button ends camera mode.
+Both sentences are fixed before playback. Choose **Confusion** to draw one of eight shuffled scenarios. **Next example** draws another. A round uses every scenario once.
 
-**Intended tone** describes a design choice. Pitch is the median frequency of the voiced parts of the recording in Hz. Pace is words per minute including the pauses within each reading. These measurements describe the coach’s audio. Listener feedback is needed to evaluate how the delivery comes across.
+- Select the triangle to hear both planned sentences at their original pitch.
+- During sentence 1, select **Confusion detected**. The first sentence finishes normally. Only sentence 2 rises by two semitones relative to its own original pitch.
+- For a timed demonstration, select **Confusion detected** before playback. This simulates the signal halfway through sentence 1.
+- Use the triangle again to hear the original version of the same scenario. The square or Escape stops playback.
+
+There are no added words, extra explanations or speed changes. The signal is simulated. DeepFace has no confusion label.
+
+Each pair uses the same synthetic speaker and the same source recording. Both files have identical length, sentence 1 samples and 200 ms pause. The second sentence uses a [Praat](https://praat.org/manual/Manipulation.html) overlap-add resynthesis with a pitch tier multiplied by `2^(2/12)` and its original RMS level restored. Pitch readouts are the rounded median voiced F0 in each recording. These estimates can differ slightly from the target ratio. Both files load before speech starts. The player switches at the midpoint of the silent gap on the Web Audio clock. A repeated signal or one after sentence 1 has ended cannot change the current trial. A new trial starts at normal pitch. The two-semitone shift is a demonstration setting. Perceived effects require listener testing.
+
+## Other examples
+
+The main demo opens silently on **Angry**. Select **Anger detected** to reveal and hear a reworded response. **Reset** restores the original instruction. This one example varies both the words and the delivery. **Intended tone** describes a design choice. Pitch is the median voiced frequency in Hz. Pace is words per minute including pauses within each reading. The six other buttons each play a short reply. Any test button ends camera mode.
 
 **Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching response. When DeepFace returns `angry`, the demo shows the same comparison automatically and plays only the adapted response. The camera cannot detect confusion. Use **Stop camera**, the reset icon, Escape or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
 
@@ -25,7 +36,7 @@ The labels describe model outputs for visible expressions. They cannot establish
 
 ## Assets and local use
 
-The drawings are original synthetic illustrations. The English replies were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The comparison clips use longer pauses and slower speech in the second reading. [Praat via Parselmouth](https://parselmouth.readthedocs.io/) adjusts its pitch up or down depending on the example. A short gap separates the two readings.
+The drawings are original synthetic illustrations. The English replies were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Pitch adjustments were rendered offline with [Praat via Parselmouth](https://parselmouth.readthedocs.io/).
 
 The [upstream ONNX file](https://github.com/serengil/deepface_models/releases/download/v1.0/facial_expression_model_weights.onnx) has SHA-256 `2131942f16003c515f6b1fb09827f9eef111048f033bcc477fbb71f0d446f2a9`. The bundled version accepts channels-first input by removing the initial NHWC-to-NCHW transpose. All 16 parameter tensors are unchanged. See the [DeepFace license](engine/DEEPFACE-LICENSE.txt) and [upstream model notes](https://github.com/serengil/deepface_models).
 

@@ -33,6 +33,7 @@ function progress(fraction) {
 
 function stop(finished = false) {
   comparison.stop();
+  pitchTrial.stop();
   cancelAnimationFrame(animation);
   const prior = current;
   current = null;
@@ -60,12 +61,14 @@ function select(key) {
   error.hidden = true;
   choices.forEach(button => button.setAttribute('aria-pressed', String(key === button.dataset.key)));
   const comparing = key === 'confusion' || key === 'angry';
-  if (!comparing) comparison.hide();
+  if (key !== 'angry') comparison.hide();
+  if (key !== 'confusion') pitchTrial.hide();
   result.hidden = !key || comparing;
   byID('empty').hidden = Boolean(key);
   clear.disabled = !key;
   if (!key) return;
-  if (comparing) { comparison.show(key); return; }
+  if (key === 'confusion') { pitchTrial.show(); return; }
+  if (key === 'angry') { comparison.show(key); return; }
   byID('portrait').src = 'art/' + key + '.png';
   showReply(key, false);
 }
@@ -133,4 +136,7 @@ function suspend() {
 }
 window.addEventListener('pagehide', suspend);
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
-select(selected);
+select(location.hash === '#confusion' ? 'confusion' : selected);
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#confusion' && selected !== 'confusion') select('confusion');
+});
