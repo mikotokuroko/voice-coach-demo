@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#18191b">
-  <meta name="description" content="Choose one of eight illustrated expressions to hear a sample reply from a voice coach. No camera or microphone needed.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Try eight spoken examples or start your camera for expression-based replies. Video stays on your device.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script src="coach.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="coach.js?v=2" defer></script>
+  <script src="camera.js" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -19,13 +20,21 @@
         <img src="icon.svg" width="48" height="48" alt="">
         <h1>Voice coach</h1>
       </div>
-      <button type="button" id="clear" aria-label="Clear selection and stop audio">
+      <div class="tools">
+        <button type="button" id="camera" aria-label="Start camera" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <g id="camera-sign"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></g>
+            <rect id="end-sign" x="4" y="4" width="16" height="16" rx="3" fill="currentColor" stroke="none"/>
+          </svg><span id="camera-action">Start camera</span>
+        </button>
+        <button type="button" id="clear" aria-label="Clear selection and stop audio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 4v6h6M4 10a8.25 8.25 0 1 1 .65 6"/>
-        </svg>Clear
-      </button>
+        </svg><span>Clear</span>
+        </button>
+      </div>
     </header>
-    <p id="directions">Choose an expression to hear a reply.</p>
+    <p id="directions">Pick a face to hear a reply, or start your camera. Video stays on your device.</p>
     <div class="choices" role="group" aria-labelledby="directions">
         <button type="button" class="pick" data-key="happy" aria-pressed="true">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -87,10 +96,14 @@
     <noscript>Enable JavaScript to play the examples.</noscript>
     <section id="result" aria-labelledby="label" data-key="happy">
       <div class="image">
+        <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
+        <svg id="waiting" hidden aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+          <path d="M11 31V16Q11 11 16 11H31M69 11H84Q89 11 89 16V31M89 69V84Q89 89 84 89H69M31 89H16Q11 89 11 84V69M37 39V45M63 39V45M34 62Q50 77 66 62"/>
+        </svg>
         <img id="portrait" src="art/happy.png" width="448" height="448" alt="">
       </div>
       <div class="message">
-        <h2 id="label">Happy example</h2>
+        <h2 id="label" aria-live="polite">Happy example</h2>
         <p id="reply">Nice work! Ready for the next step?</p>
         <div class="player">
           <button type="button" id="listen" aria-label="Play reply">
@@ -113,7 +126,7 @@
         <p id="error" role="alert" hidden></p>
       </div>
     </section>
-    <p id="empty" hidden>Pick a face to play a new reply.</p>
+    <p id="empty" role="status" hidden>Pick a face to play a new reply.</p>
   </main>
 </body>
 </html>

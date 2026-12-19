@@ -17,6 +17,7 @@ const result = byID('result');
 const listen = byID('listen');
 const error = byID('error');
 const clear = byID('clear');
+let session = null;
 let selected = 'happy';
 let current = null;
 let animation = 0;
@@ -37,16 +38,24 @@ function stop(finished = false) {
   current = null;
   if (prior) {
     prior.onended = prior.onerror = null;
-    prior.pause();
-    prior.removeAttribute('src');
-    prior.load();
+    if (prior instanceof HTMLAudioElement) {
+      prior.pause();
+      prior.removeAttribute('src');
+      prior.load();
+    } else {
+      try { prior.stop(); } catch { /* already ended */ }
+      prior.disconnect();
+    }
   }
   progress(finished ? 1 : 0);
   setVerb(finished ? 'Replay' : 'Play');
 }
 
 function select(key) {
+  if (session) endCamera(session);
   stop();
+  byID('empty').textContent = 'Pick a face to play a new reply.';
+  document.querySelector('.player').hidden = false;
   selected = key;
   error.hidden = true;
   choices.forEach(button => button.setAttribute('aria-pressed', String(key === button.dataset.key)));
@@ -54,10 +63,18 @@ function select(key) {
   byID('empty').hidden = Boolean(key);
   clear.disabled = !key;
   if (!key) return;
+  byID('portrait').src = 'art/' + key + '.png';
+  showReply(key, false);
+}
+
+function showReply(key, live) {
+  selected = key;
   const clip = examples[key];
   result.dataset.key = key;
-  byID('portrait').src = 'art/' + key + '.png';
-  byID('label').textContent = key[0].toUpperCase() + key.slice(1) + ' example';
+  error.hidden = true;
+  document.querySelector('.player').hidden = false;
+  const name = key[0].toUpperCase() + key.slice(1);
+  byID('label').textContent = live ? 'Live camera · ' + name : name + ' example';
   byID('reply').textContent = clip.reply;
   byID('duration').textContent = clip.seconds.toFixed(1) + 's';
   const bars = clip.bars.map((height, i) => 'M' + (i * 5 + 2.5) + ' ' + (23 - height / 2) + 'v' + height);
@@ -68,6 +85,7 @@ function play() {
   if (!selected) return;
   stop();
   error.hidden = true;
+  if (session) return speakLive(session, selected);
   const audio = new Audio('audio/' + selected + '.wav');
   current = audio;
   setVerb('Stop');
@@ -96,10 +114,14 @@ choices.forEach(button => button.addEventListener('click', () => {
 listen.addEventListener('click', () => current ? stop() : play());
 clear.addEventListener('click', () => select(null));
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && current) stop();
+  if (event.key !== 'Escape') return;
+  if (session) endCamera(session);
+  else if (current) stop();
 });
-window.addEventListener('pagehide', () => stop());
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && current) stop();
-});
+function suspend() {
+  if (session) endCamera(session);
+  else if (current) stop();
+}
+window.addEventListener('pagehide', suspend);
+document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
 select(selected);
