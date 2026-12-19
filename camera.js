@@ -33,6 +33,7 @@ function cameraAction(name, on) {
 function cameraStatus(text) {
   if (selected === null && !result.hidden && byID('reply').textContent === text) return;
   stop();
+  comparison.hide();
   selected = null;
   result.hidden = false;
   result.dataset.key = 'camera';
@@ -77,7 +78,8 @@ async function prepareVoices(s) {
   // Run resume synchronously with the Start camera gesture (including Safari).
   const unlock = ctx.resume();
   const loads = liveKeys.map(async key => {
-    const response = await fetch('audio/' + key + '.wav', {
+    const path = key === 'angry' ? comparison.angryFile : 'audio/' + key + '.wav';
+    const response = await fetch(path, {
       signal: s.cancel.signal, mode: 'same-origin', credentials: 'omit'
     });
     if (!response.ok) throw new Error('Voice unavailable');
@@ -88,6 +90,7 @@ async function prepareVoices(s) {
 }
 
 function speakLive(s, key) {
+  if (key === 'angry') return comparison.play('after');
   const ctx = s.context;
   const source = ctx.createBufferSource();
   source.buffer = s.voices.get(key);
@@ -151,7 +154,7 @@ function receiveResult(s, reading, now) {
     stop();
     showReply(key, true);
   }
-  if (!current && s.lastSpoken !== key && now >= s.nextSpeech) play();
+  if (!current && !comparison.busy && s.lastSpoken !== key && now >= s.nextSpeech) play();
 }
 
 // One transferable frame in flight, sampled at most four times per second.

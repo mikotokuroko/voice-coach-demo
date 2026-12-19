@@ -2,13 +2,13 @@
 
 [Try the demo](https://mikotokuroko.github.io/voice-coach-demo/)
 
-**Choose a face** to hear a reply. Selecting any test button stops camera mode. The seven expression buttons each play one example.
+The demo opens silently with **Angry** selected. Choose **Angry** or **Confusion** to see a simulator instruction. Use the triangle to hear the original, or select **Anger detected** or **Confusion detected** to simulate the event. The adapted response appears beside the original and plays automatically. Use each card’s playback button to replay or stop it. **Reset** restores the original instruction.
 
-**Choose Confusion** to hear the same simulator task twice, first as a direct instruction and then as a coach might rephrase it if a learner were confused. Both scripts stay visible. Use **Play** on either version to listen to it alone, or **Play both** to compare them again. Click **Confusion** or **Next example** for another pair. Each shuffled round covers eight situations before any repeat. Confusion is a manual demonstration only.
+**Angry** has one example. **Confusion** has eight scenarios. Choose **Next example** or click **Confusion** to draw another. Every shuffled round uses all eight before any repeat. The other six buttons each play a short reply. Any test button ends camera mode.
 
-The cards show the intended tone and explain the change in wording. Pitch is the median frequency of the voiced parts of the recording in Hz. Pace is words per minute including pauses within each response. These measurements describe the coach’s audio. They say nothing about the learner.
+**Intended tone** describes a design choice. Pitch is the median frequency of the voiced parts of the recording in Hz. Pace is words per minute including the pauses within each reading. These measurements describe the coach’s audio. Listener feedback is needed to evaluate how the delivery comes across.
 
-**Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching reply. Choose **Stop** to interrupt the voice or **Replay** to hear a completed reply again. Use **Stop camera**, **Clear**, Escape, or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
+**Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching response. When DeepFace returns `angry`, the demo shows the same comparison automatically and plays only the adapted response. The camera cannot detect confusion. Use **Stop camera**, the reset icon, Escape or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
 
 ## Privacy and limits
 

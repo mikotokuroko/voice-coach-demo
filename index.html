@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#18191b">
-  <meta name="description" content="Hear seven expression replies, compare eight coaching scenarios or start your camera. Video stays on your device.">
+  <meta name="description" content="Simulate confusion or anger to see how a coach adapts. Try live expression replies with on-device video.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=4">
-  <script src="compare.js" defer></script>
-  <script src="coach.js?v=3" defer></script>
-  <script src="camera.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script src="compare.js?v=5" defer></script>
+  <script src="coach.js?v=5" defer></script>
+  <script src="camera.js?v=5" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -22,22 +22,18 @@
         <h1>Voice coach</h1>
       </div>
       <div class="tools">
-        <button type="button" id="camera" aria-label="Start camera" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <g id="camera-sign"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></g>
-            <rect id="end-sign" x="4" y="4" width="16" height="16" rx="3" fill="currentColor" stroke="none"/>
-          </svg><span id="camera-action">Start camera</span>
+        <button type="button" id="camera" aria-label="Start camera" aria-pressed="false"><span id="camera-action">Start camera</span>
         </button>
-        <button type="button" id="clear" aria-label="Clear selection and stop audio">
+        <button type="button" id="clear" aria-label="Clear selection and stop audio" title="Clear">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 4v6h6M4 10a8.25 8.25 0 1 1 .65 6"/>
-        </svg><span>Clear</span>
+        </svg>
         </button>
       </div>
     </header>
-    <p id="directions">Pick a face to hear a reply, or start your camera. Video stays on your device.</p>
+    <p id="directions">Choose Angry or Confusion to simulate a detection. Camera video stays on your device.</p>
     <div class="choices" role="group" aria-labelledby="directions">
-        <button type="button" class="pick" data-key="happy" aria-pressed="true">
+        <button type="button" class="pick" data-key="happy" aria-pressed="false">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#ffc550"/>
             <g fill="none" stroke="#292432" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M19 45 Q29 27 39 45 M61 45 Q71 27 81 45 M28 61 Q50 91 72 61"/></g>
@@ -58,7 +54,7 @@
           </svg>
           <span>Sad</span>
         </button>
-        <button type="button" class="pick" data-key="angry" aria-pressed="false">
+        <button type="button" class="pick" data-key="angry" aria-pressed="true" title="Simulate an Angry expression">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#ff806b"/>
             <g fill="none" stroke="#292432" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M18 29 Q28 35 41 38 M59 38 Q72 35 82 29 M31 74 Q50 54 69 74"/><path d="M33 47v3M67 47v3" stroke-width="10"/></g>
@@ -86,7 +82,7 @@
           </svg>
           <span>Disgust</span>
         </button>
-        <button type="button" class="pick" data-key="confusion" aria-pressed="false" title="Compare a new pair of coach responses">
+        <button type="button" class="pick" data-key="confusion" aria-pressed="false" title="Start a confusion scenario">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#5bd8c7"/>
             <g fill="none" stroke="#292432" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M17 29Q28 17 40 25 M60 32 Q69 39 82 37 M31 64 Q51 72 69 72"/><path d="M30 40v5M69 48v3" stroke-width="10"/></g>
@@ -95,7 +91,7 @@
         </button>
     </div>
     <noscript>Enable JavaScript to play the examples.</noscript>
-    <section id="result" aria-labelledby="label" data-key="happy">
+    <section id="result" aria-labelledby="label" data-key="happy" hidden>
       <div class="image">
         <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
         <svg id="waiting" hidden aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
@@ -112,7 +108,6 @@
               <path id="play-sign" d="M5 3Q5 1.5 6.5 2.4L18 9.1Q19.5 10 18 10.9L6.5 17.6Q5 18.5 5 17Z"/>
               <rect id="stop-sign" x="3" y="3" width="14" height="14" rx="2.6"/>
             </svg>
-            <span id="verb">Play</span>
           </button>
           <svg id="wave" viewBox="0 0 415 46" preserveAspectRatio="none" aria-hidden="true">
             <defs>
@@ -129,21 +124,13 @@
     </section>
     <section id="compare" aria-labelledby="topic" hidden>
       <div class="compare-head">
-        <img src="art/confusion.png" width="56" height="56" alt="">
         <div class="summary">
-          <p>Confusion example <span id="ordinal"></span></p>
+          <p><span id="source" aria-live="polite"></span><span id="ordinal"></span></p>
           <h2 id="topic" aria-live="polite"></h2>
         </div>
         <div class="pair-actions">
-          <button type="button" id="both" data-play="both">
-            <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
-            <span>Play both</span>
-          </button>
-          <button type="button" id="another">
-            <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
-              <path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.4-3M14 9c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>
-            </svg>Next example
-          </button>
+          <button type="button" id="reset-pair" hidden>Reset</button>
+          <button type="button" id="another">Next example</button>
         </div>
       </div>
       <div class="versions">
@@ -152,49 +139,34 @@
             <h3 id="before-title">Original response</h3>
             <button type="button" class="play-one" data-play="before" aria-label="Play original response">
               <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
-              <span>Play</span>
             </button>
           </div>
           <p class="line"></p>
           <dl class="delivery">
-            <div><dt>Tone</dt><dd class="tone"></dd></div>
+            <div><dt>Intended tone</dt><dd class="tone"></dd></div>
             <div><dt>Pitch</dt><dd class="pitch"></dd></div>
             <div><dt>Pace</dt><dd class="pace"></dd></div>
           </dl>
-          <svg class="signal" viewBox="0 0 340 38" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <clipPath id="before-heard"><rect class="played" width="0" height="38"/></clipPath>
-              <path id="before-trace" stroke-width="3.1" stroke-linecap="round"/>
-            </defs>
-            <use href="#before-trace" stroke="currentColor" opacity=".35"/>
-            <use href="#before-trace" stroke="currentColor" clip-path="url(#before-heard)"/>
-          </svg>
         </article>
-        <article class="version" id="after" aria-labelledby="after-title">
+        <div id="trigger-panel">
+          <button type="button" id="detect" aria-controls="after"></button>
+        </div>
+        <article class="version" hidden id="after" aria-labelledby="after-title">
           <div class="version-heading">
-            <h3 id="after-title">After confusion</h3>
-            <button type="button" class="play-one" data-play="after" aria-label="Play after confusion">
+            <h3 id="after-title">Adapted response</h3>
+            <button type="button" class="play-one" data-play="after" aria-label="Play adapted response">
               <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
-              <span>Play</span>
             </button>
           </div>
           <p class="line"></p>
           <dl class="delivery">
-            <div><dt>Tone</dt><dd class="tone"></dd></div>
+            <div><dt>Intended tone</dt><dd class="tone"></dd></div>
             <div><dt>Pitch</dt><dd class="pitch"></dd></div>
             <div><dt>Pace</dt><dd class="pace"></dd></div>
           </dl>
-          <svg class="signal" viewBox="0 0 340 38" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <clipPath id="after-heard"><rect class="played" width="0" height="38"/></clipPath>
-              <path id="after-trace" stroke-width="3.1" stroke-linecap="round"/>
-            </defs>
-            <use href="#after-trace" stroke="currentColor" opacity=".35"/>
-            <use href="#after-trace" stroke="currentColor" clip-path="url(#after-heard)"/>
-          </svg>
         </article>
       </div>
-      <p class="wording"><strong>Wording</strong><span id="word-change"></span></p>
+      <p class="wording" hidden><strong>Wording</strong><span id="word-change"></span></p>
       <p id="pair-error" role="alert" hidden></p>
     </section>
     <p id="empty" role="status" hidden>Pick a face to play a new reply.</p>
