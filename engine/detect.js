@@ -2,7 +2,7 @@
 
 // Dedicated worker. All inputs are RGBA pixels. No identity models or network
 // inference. OpenCV.js loads the bundled cascade and the DeepFace ONNX graph.
-importScripts('../valence.js?v=7');
+importScripts('../valence.js?v=8');
 let cvApi, detector, network;
 
 async function load(name) {

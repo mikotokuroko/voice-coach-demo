@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#18191b">
-  <meta name="description" content="Test a five-second expression signal with synthetic scores or an optional on-device camera. Compare the same spoken instruction at two pitches.">
+  <meta name="description" content="Set a one- to five-second hold for an expression signal with synthetic scores or an optional on-device camera. Compare the same spoken instruction at two pitches.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
-  <script src="valence.js?v=7" defer></script>
-  <script src="lesson.js?v=7" defer></script>
+  <script src="valence.js?v=8" defer></script>
+  <script src="lesson.js?v=8" defer></script>
   <script src="coach.js?v=7" defer></script>
-  <script src="camera.js?v=7" defer></script>
+  <script src="camera.js?v=8" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -117,8 +117,8 @@
             </div>
           </div>
           <div class="streak">
-            <div><span>Negative run</span><span id="run-time">0.0 / 5 s</span></div>
-            <progress id="run-bar" aria-label="Continuous negative score" value="0" max="5000"></progress>
+            <div><span>Negative run</span><span id="run-time">0.0 / 3.0 s</span></div>
+            <progress id="run-bar" aria-label="Continuous negative score" value="0" max="3000"></progress>
             <p id="signal-state">Ready</p>
           </div>
         </div>
@@ -137,6 +137,19 @@
           </svg>
         </button>
         <p id="lesson-status" role="status"></p>
+        <div class="hold-control">
+          <div class="hold-heading">
+            <label for="hold-duration">Hold duration</label>
+            <span id="hold-lock" hidden>Locked for this run</span>
+            <output for="hold-duration" id="hold-value">3.0 s</output>
+          </div>
+          <div class="hold-scale">
+            <span aria-hidden="true">1 s</span>
+            <input id="hold-duration" type="range" min="1" max="5" step="0.1" value="3"
+                   aria-valuetext="3.0 seconds" autocomplete="off">
+            <span aria-hidden="true">5 s</span>
+          </div>
+        </div>
       </div>
     </section>
     <section id="result" aria-labelledby="label" data-key="happy" hidden>

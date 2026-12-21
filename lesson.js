@@ -19,19 +19,46 @@ const lesson = (() => {
   const target = follow + last.split / rate;
   const splice = (cutoff + target) / 2;
   const onset = [0, intro.split / rate, follow, target];
-  const required = cfg.holdMs / 1000;
-  const hint = 'A negative score held for ' + required + ' seconds raises only the next sentence.';
+  const duration = el('hold-duration');
+  const hint = 'A sustained negative signal raises only the final sentence’s pitch.';
+  let holdMs = cfg.holdMs;
   let pattern = 'sustained', camera = null, active = null;
   let ctx = null, buffers = null, loading = null;
   [intro.first, intro.second, last.first].forEach((text, i) => segments[i].textContent = text);
   el('target-line').textContent = last.second;
-  el('run-bar').max = cfg.holdMs;
+  function seconds() {
+    return (holdMs / 1000).toFixed(1);
+  }
+
+  function displayDuration() {
+    duration.value = seconds();
+    duration.setAttribute('aria-valuetext', seconds() + (holdMs === 1000 ? ' second' : ' seconds'));
+    el('hold-value').value = seconds() + ' s';
+    el('run-bar').max = holdMs;
+  }
+
+  function lockDuration(locked) {
+    duration.disabled = locked;
+    el('hold-lock').hidden = !locked;
+  }
+
+  // Both modes keep this in-memory setting for the page session. Each trial
+  // gets its own immutable duration and a fresh gate, even on camera replay.
+  duration.addEventListener('input', () => {
+    if (active || duration.disabled) return displayDuration();
+    holdMs = Math.round(duration.valueAsNumber * 1000);
+    displayDuration();
+    reset();
+  });
+  displayDuration();
 
   // No individual class reaches 0.6. The leading class changes while the
   // aggregate stays negative. Synthetic cases never open the camera.
   function example(tick) {
-    const seconds = tick / cfg.fps;
-    if (pattern === 'neutral' || (pattern === 'brief' && (seconds < 1 || seconds >= 3.5))) {
+    // Two negative ticks at 3 Hz. Back to neutral after 2/3 s, before
+    // even the shortest available hold can qualify.
+    const time = tick / cfg.fps;
+    if (pattern === 'neutral' || (pattern === 'brief' && (time < 1 || time >= 1.6))) {
       return [.03, .01, .02, .08, .02, .03, .81];
     }
     return tick % 2 ? [.24, .08, .23, .06, .28, .03, .08]
@@ -42,9 +69,9 @@ const lesson = (() => {
     const value = state?.value;
     el('valence-score').textContent = value == null ? '—' :
       (Math.abs(value) < .005 ? '0.00' : value.toFixed(2).replace('-', '−'));
-    const ms = Math.min(cfg.holdMs, state?.elapsed ?? 0);
+    const ms = Math.min(holdMs, state?.elapsed ?? 0);
     el('run-bar').value = ms;
-    el('run-time').textContent = (Math.floor(ms / 100) / 10).toFixed(1) + ' / ' + required + ' s';
+    el('run-time').textContent = (Math.floor(ms / 100) / 10).toFixed(1) + ' / ' + seconds() + ' s';
     panel.dataset.eligible = String(!!state?.eligible);
     signal.textContent = message || (state.eligible ? 'Threshold reached' :
       state.negative ? 'Tracking negative signal' : 'No qualifying signal');
@@ -58,6 +85,7 @@ const lesson = (() => {
   }
 
   function running(yes) {
+    lockDuration(yes);
     play.classList.toggle('running', yes);
     play.title = yes ? 'Stop instruction' : 'Play instruction';
     play.setAttribute('aria-label', play.title);
@@ -120,6 +148,7 @@ const lesson = (() => {
   }
 
   function setup(text) {
+    lockDuration(true);
     panel.dataset.mode = 'camera';
     el('input-kind').textContent = 'Live camera';
     el('signals').hidden = true;
@@ -250,7 +279,7 @@ const lesson = (() => {
   async function start() {
     if (active || panel.hidden || play.disabled) return;
     reset();
-    const job = active = { gate: Valence.createGate(), nodes: [], raised: false, eligible: false };
+    const job = active = { gate: Valence.createGate({ ...cfg, holdMs }), nodes: [], raised: false, eligible: false };
     panel.dataset.phase = 'loading';
     running(true);
     status.textContent = 'Loading audio…';

@@ -2,17 +2,19 @@
 
 [Open the valence preview](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
-## Try the five-second rule
+## Set the hold duration
+
+Set **Hold duration** from 1.0 to 5.0 seconds in 0.1-second steps. The provisional default is **3.0 seconds**. Drag the slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both camera and preview use the same setting. It locks during camera setup and playback. Stop or finish the instruction to adjust it. Changes clear the previous reading and cue. Switching modes preserves the value until you reload the page.
 
 Press the triangle to play **Mirrors and blind spots**. All conditions have exactly the same words, speaker, timing and pauses. The only possible change is a two-semitone increase in the last sentence, “Explain why the mirror misses the cyclist.” Its median voiced pitch rises from 181 to 204 Hz.
 
 | Synthetic preview | Score sequence | Expected last sentence |
 | --- | --- | --- |
 | Sustained negative | −0.77 with alternating top labels | Raised by two semitones |
-| Brief dip | About 2.5 seconds negative, then neutral | Original pitch |
+| Brief dip | Two negative samples at 3 Hz, back to neutral within 0.67 s | Original pitch |
 | Neutral | Zero throughout | Original pitch |
 
-These previews use fixed seven-score vectors and the same gate and playback code as the camera. They require no video or model download. The meter shows the most recent score and the uninterrupted time between qualifying samples, capped at five seconds. The display freezes at the decision for comparison. A replay starts with no evidence.
+These previews use fixed seven-score vectors and the same gate and playback code as the camera. They require no video or model download. The meter shows the most recent score and the uninterrupted time between qualifying samples, capped at the selected duration. The display freezes at the decision for comparison. A replay starts with no evidence.
 
 **Start camera** preloads the model and both voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, **Valence preview**, a manual example, reset, Escape or leaving the tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
 
@@ -32,15 +34,15 @@ V ranges from −1 to +1. Neutral and surprise contribute no signed weight. A sa
 - N is at least 0.65.
 - The largest of the four negative scores leads the largest of happy, neutral and surprise by at least 0.05. Ties and ambiguous leaders default to normal.
 
-There is no single-label trigger. Negative labels can change during the run. These are adjustable engineering choices to reject weak and mixed evidence. The score is an experimental proxy for facial expressions. It does not measure internal feelings or confusion, reproduce iMotions/AFFDEX, or use a verified lab formula. No threshold, pitch effect, classification accuracy or driving outcome has been validated in a participant study.
+There is no single-label trigger. Negative labels can change during the run. These are adjustable engineering choices to reject weak and mixed evidence. The score is an experimental proxy for facial expressions. It does not measure internal feelings or confusion, reproduce iMotions/AFFDEX, or use a verified lab formula. This demo’s −0.50 cutoff and the AFFDEX −50 setting refer to different scores. There is no established conversion between them. No threshold, pitch effect, classification accuracy or driving outcome has been validated in a participant study.
 
 ## Timing and fallback
 
-- The target is three **inference samples** per second (about 333 ms apart), with at most one frame in flight. The requested camera stream rate is separate. Timing uses monotonic capture timestamps. A qualifying run must span at least 5,000 ms, including a fresh observation at or beyond the threshold. Even 15 evenly spaced samples at 3 Hz span only 4.67 seconds.
+- The target is three **inference samples** per second (about 333 ms apart), with at most one frame in flight. The requested camera stream rate is separate. Timing uses monotonic capture timestamps. A qualifying run must span the selected duration, including a fresh observation at or beyond the threshold. At 3 Hz, choosing 2.4 s can mean waiting until the sample around 2.67 s. Even 15 evenly spaced samples at 3 Hz span only 4.67 seconds.
 - Missing, multiple, partial or poorly lit faces, invalid scores, nonqualifying observations and sample gaps or result ages above 750 ms reset the run. A timer alone cannot complete it. A return to normal before the decision cancels eligibility.
-- The eight existing first sentences last 1.71–2.58 s. A five-second signal starting with any one of them cannot reach its own second sentence. The valence example plays the existing mirrors and blind-spot pairs in sequence with a fixed 200 ms pause between the recordings. The manual examples are unchanged.
+- The eight existing first sentences last 1.71–2.58 s. To accommodate the full 1–5 second range, the valence trial keeps the same later decision point at every setting. It plays the existing mirrors and blind-spot pairs in sequence with a fixed 200 ms pause between the recordings. The manual examples are unchanged.
 - Playback schedules the original audio immediately. The decision occurs once at the end of sentence three (about 6.806 s). On a timely qualifying result, Web Audio switches in the middle of the existing silent gap. The final sentence is scheduled at 7.006 s, and both versions end at 9.383 s. A late callback, stale signal or lost face leaves the normal continuation in place. There is no extra speech or wait for a prediction.
-- The demo settings for score thresholds, duration, freshness and sampling are grouped in `Valence.settings` in [valence.js](valence.js). Run `node --test tests/valence.test.cjs` with Node 20+ to check synthetic traces without a browser or camera.
+- The demo settings for score thresholds, default duration, freshness and sampling are grouped in `Valence.settings` in [valence.js](valence.js). Run `node --test tests/valence.test.cjs` with Node 20+ to check synthetic traces without a browser or camera.
 
 ## Confusion simulation
 

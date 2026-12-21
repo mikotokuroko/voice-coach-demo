@@ -5,7 +5,7 @@
 const Valence = (() => {
   const labels = Object.freeze(['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']);
   const settings = Object.freeze({
-    fps: 3, holdMs: 5000, maxGapMs: 750,
+    fps: 3, holdMs: 3000, maxGapMs: 750,
     cutoff: -0.50, minNegative: 0.65, minLead: 0.05
   });
 
@@ -26,7 +26,7 @@ const Valence = (() => {
 
   // One gate per instruction. Timestamps in ms from one monotonic clock.
   // Only the span between actual observations counts. A timer cannot turn a
-  // single held/stalled frame into five seconds of evidence.
+  // single held/stalled frame into a qualifying run.
   function createGate(cfg = settings) {
     let last = null, start = null, sample = null, decision = null;
     function clear() { last = start = sample = null; }

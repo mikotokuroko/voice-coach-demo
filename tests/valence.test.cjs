@@ -10,7 +10,7 @@ const neutral = [.03, .01, .02, .08, .02, .03, .81];
 const only = label => labels.map(key => Number(key === label));
 
 function run(count = 16) {
-  const gate = createGate();
+  const gate = createGate({ ...settings, holdMs: 5000 });
   for (let i = 0; i < count; ++i) {
     const t = 1000 * i / 3;
     gate.observe(i % 2 ? mixed : only('fear'), t, t + 20);
@@ -53,10 +53,10 @@ test('five actual seconds, never 15 frames, a timer, or a burst of readings', ()
   const exact = run();
   assert.equal(exact.read(5020).elapsed, 5000);
   assert.equal(exact.decide(5020, true).raised, true);
-  const fast = createGate();
+  const fast = createGate({ ...settings, holdMs: 5000 });
   for (let i = 0; i < 100; ++i) fast.observe(mixed, i * 50, i * 50 + 1);
   assert.equal(fast.read(5000).eligible, false);
-  const irregular = createGate();
+  const irregular = createGate({ ...settings, holdMs: 5000 });
   for (const t of [0,650,1400,1800,2111,2711,3333,4020,4740,4999,5000]) {
     assert.equal(irregular.observe(mixed, t, t).eligible, t === 5000);
   }
@@ -89,4 +89,37 @@ test('one immutable decision per instruction, with late results defaulting to no
     assert.equal(gate.decide(5400, !inTime), decision);
   }
   assert.equal(createGate().decide(0, true).raised, false);
+});
+
+test('default is three seconds and every slider step needs a fresh qualifying sample', () => {
+  assert.equal(settings.holdMs, 3000);
+  for (let ms = 1000; ms <= 5000; ms += 100) {
+    const gate = ms === 3000 ? createGate() : createGate({ ...settings, holdMs: ms });
+    for (let t = 0; t < ms - 1; t += 333) {
+      assert.equal(gate.observe(mixed, t, t).eligible, false);
+    }
+    assert.equal(gate.observe(mixed, ms - 1, ms - 1).eligible, false);
+    assert.equal(gate.read(ms).eligible, false);
+    assert.equal(gate.observe(mixed, ms, ms).eligible, true);
+    assert.equal(gate.decide(ms + 1, true).raised, true);
+  }
+});
+
+test('brief dips, interrupted evidence and late callbacks stay normal at every duration', () => {
+  for (const holdMs of [1000, 2400, 3000, 5000]) {
+    const config = { ...settings, holdMs };
+    const brief = createGate(config);
+    brief.observe(mixed, 0, 0);
+    assert.equal(brief.observe(mixed, 1000 / 3, 340).eligible, false);
+    brief.observe(neutral, 2000 / 3, 680);
+    assert.equal(brief.decide(700, true).raised, false);
+    for (const reason of ['missing', 'stale', 'late']) {
+      const gate = createGate(config);
+      for (let t = 0; t <= holdMs; t += 100) gate.observe(mixed, t, t);
+      assert.equal(gate.read(holdMs).eligible, true);
+      if (reason === 'missing') gate.observe(null, holdMs + 20, holdMs + 30);
+      const now = holdMs + (reason === 'stale' ? settings.maxGapMs + 1 : 50);
+      assert.equal(gate.decide(now, reason !== 'late').raised, false);
+    }
+  }
 });

@@ -87,7 +87,7 @@ function analyzeNext(s) {
 
 function prepareEngine(s) {
   return new Promise((resolve, reject) => {
-    const worker = s.worker = new Worker('engine/detect.js?v=7');
+    const worker = s.worker = new Worker('engine/detect.js?v=8');
     worker.onerror = event => {
       event.preventDefault();
       if (s === session) endCamera(s, s.stream ? inferenceError : setupError);

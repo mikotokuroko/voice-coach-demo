@@ -462,3 +462,25 @@ h2 {
   .streak { flex: 1 0 185px; }
   #signals button { padding-inline: 10px; font-size: .88rem; }
 }
+
+/* The duration input stays separate from the read-only evidence meter. */
+.hold-control {
+  flex: 0 0 clamp(320px, 33vw, 410px);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.hold-heading, .hold-scale { display: flex; align-items: center; gap: 12px; }
+.hold-heading label { font-size: 1rem; font-weight: 580; color: #f3f5f6; }
+#hold-value { margin-left: auto; color: var(--event); font-weight: 650; font-size: 1.08rem; }
+#hold-lock, .hold-scale { color: #c4c8cf; font-size: .9rem; }
+#hold-duration {
+  flex: 1; min-width: 0; height: 44px; margin: -4px 0 -6px;
+  accent-color: var(--event); cursor: pointer; touch-action: pan-y;
+}
+#hold-duration:focus-visible { outline: 2px solid var(--event); outline-offset: 1px; border-radius: 8px; }
+#hold-duration:disabled { cursor: default; }
+@media (max-width: 845px) {
+  #valence .trial-actions { flex-wrap: wrap; }
+  #lesson-status { flex: 1; }
+  .hold-control { flex: 1 0 100%; }
+}
