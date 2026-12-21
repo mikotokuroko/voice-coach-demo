@@ -2,21 +2,26 @@
 
 [Open the valence preview](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
-## Set the hold duration
+## Try the rolling window
 
-Set **Hold duration** from 1.0 to 5.0 seconds in 0.1-second steps. The provisional default is **3.0 seconds**. Drag the slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both camera and preview use the same setting. It locks during camera setup and playback. Stop or finish the instruction to adjust it. Changes clear the previous reading and cue. Switching modes preserves the value until you reload the page.
+Set **Window length** from 1.0 to 5.0 seconds in 0.1-second steps (default **3.0 s**). Set **Pitch change** from 0 to +6 semitones in steps of one (default **+2**). Zero is an original-pitch control. Drag either slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both settings apply to the preview and the camera. They lock during setup and playback. A change clears earlier evidence. Switching modes keeps the settings until you reload.
 
-Press the triangle to play **Mirrors and blind spots**. All conditions have exactly the same words, speaker, timing and pauses. The only possible change is a two-semitone increase in the last sentence, “Explain why the mirror misses the cyclist.” Its median voiced pitch rises from 181 to 204 Hz.
+Use **Hear sentence 3** to compare **Original** with the selected pitch, without a camera. Both play “Find the blind spot in this replay.” The median voiced pitch is 189 Hz at 0, 213 Hz at +2 and 268 Hz at +6. The options illustrate different shifts. Audibility and perceived tone require listener testing.
 
-| Synthetic preview | Score sequence | Expected last sentence |
+Select a pattern and press the large triangle to play **Mirrors and blind spots**. The underline follows the current sentence. **Queued** marks the next available sentence, and the Hz readout shows any applied change. The four sentences keep the same speaker, wording, start times and pauses.
+
+| Synthetic preview | Input at three samples per second | Result at the defaults |
 | --- | --- | --- |
-| Sustained negative | −0.77 with alternating top labels | Raised by two semitones |
-| Brief dip | Two negative samples at 3 Hz, back to neutral within 0.67 s | Original pitch |
-| Neutral | Zero throughout | Original pitch |
+| Mixed | Two negative readings, one neutral, repeating | 2.0 of 3.0 seconds are negative during sentence 2. Raise sentence 3. |
+| Late signal | Negative from 4 seconds onward | A majority arrives during sentence 3. Raise sentence 4. |
+| Too late | Negative from about 6.33 seconds onward | The final choice is locked. No sentence remains. |
+| Sustained | Negative throughout, alternating top labels | Raise sentence 3 once. |
+| Brief dip | A single negative reading lasting about 0.33 seconds | Original pitch throughout |
+| Neutral | Nonqualifying throughout | Original pitch throughout |
 
-These previews use fixed seven-score vectors and the same gate and playback code as the camera. They require no video or model download. The meter shows the most recent score and the uninterrupted time between qualifying samples, capped at the selected duration. The display freezes at the decision for comparison. A replay starts with no evidence.
+These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. A replay starts with no evidence.
 
-**Start camera** preloads the model and both voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, **Valence preview**, a manual example, reset, Escape or leaving the tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
+**Start camera** preloads the model and all voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, **Valence preview**, a manual example, reset, Escape or leaving the tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
 
 ## Experimental expression score
 
@@ -38,11 +43,13 @@ There is no single-label trigger. Negative labels can change during the run. The
 
 ## Timing and fallback
 
-- The target is three **inference samples** per second (about 333 ms apart), with at most one frame in flight. The requested camera stream rate is separate. Timing uses monotonic capture timestamps. A qualifying run must span the selected duration, including a fresh observation at or beyond the threshold. At 3 Hz, choosing 2.4 s can mean waiting until the sample around 2.67 s. Even 15 evenly spaced samples at 3 Hz span only 4.67 seconds.
-- Missing, multiple, partial or poorly lit faces, invalid scores, nonqualifying observations and sample gaps or result ages above 750 ms reset the run. A timer alone cannot complete it. A return to normal before the decision cancels eligibility.
-- The eight existing first sentences last 1.71–2.58 s. To accommodate the full 1–5 second range, the valence trial keeps the same later decision point at every setting. It plays the existing mirrors and blind-spot pairs in sequence with a fixed 200 ms pause between the recordings. The manual examples are unchanged.
-- Playback schedules the original audio immediately. The decision occurs once at the end of sentence three (about 6.806 s). On a timely qualifying result, Web Audio switches in the middle of the existing silent gap. The final sentence is scheduled at 7.006 s, and both versions end at 9.383 s. A late callback, stale signal or lost face leaves the normal continuation in place. There is no extra speech or wait for a prediction.
-- The demo settings for score thresholds, default duration, freshness and sampling are grouped in `Valence.settings` in [valence.js](valence.js). Run `node --test tests/valence.test.cjs` with Node 20+ to check synthetic traces without a browser or camera.
+- The target is three inference samples per second with one frame in flight. The video stream rate is separate. Use monotonic capture times. Each pair of consecutive valid readings closes an interval, attributed to the earlier reading. Clip the interval at the left edge of the rolling window. A timer alone adds no evidence.
+- Require a full window of valid coverage. Trigger on the first window with **more than half** its duration qualifying. Exactly 50% stays normal. Neutral, positive and other nonqualifying readings count toward observed time. Brief interruptions can coexist with a majority. With a 2.4 s window and ideal 3 Hz samples, the first full window arrives at about 2.67 s.
+- A missing, multiple, partial or poorly lit face, invalid scores, duplicate or out-of-order captures, a sample or result older than 750 ms, or a gap above 750 ms clears history and cancels a pending change. Fresh input must fill the window again. Stopping, switching modes and replaying also clear the trial.
+- On a fresh majority, queue **one** change for the first sentence still open when the result arrives. The cue survives valid dips and expires after 3 seconds. A continuous majority cannot change a second sentence. After the cue is consumed or expires, require at least 1 second of valid full windows at or below half, then a new crossing. A cue after the last choice displays “No sentence left” and ends with this lesson.
+- The original audio is scheduled in advance. Sentences 2, 3 and 4 lock at 2.159, 4.644 and 6.806 seconds respectively, at the start of each fixed 200 ms silent gap. Their onsets are 2.359, 4.844 and 7.006 seconds. The lesson ends at 9.383 seconds. An audio callback over 65 ms late leaves the scheduled original intact. A fresh pending cue may move to the next open choice without extending its expiry. Playback never waits for a prediction or revises a committed sentence.
+- The six raised variants use offline [Praat overlap-add resynthesis](https://praat.org/manual/Manipulation.html) of the original sentences with the pitch tier multiplied by `2^(semitones/12)`, preserving sample count and restoring RMS level. Every clip plays at its original rate. Valence readouts use rounded median voiced F0 measured at 5 ms intervals with a 75–500 Hz pitch range. Resynthesis may affect timbre, especially at larger shifts.
+- See `Valence.settings` in [valence.js](valence.js) for the provisional parameters. Run `node --test tests/valence.test.cjs` with Node 20+ to check synthetic traces without a browser or camera.
 
 ## Confusion simulation
 

@@ -3,20 +3,11 @@
 // node --test tests/valence.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGate, labels, score, settings } = require('../valence.js');
+const { createGate, createTrial, example, labels, score, settings } = require('../valence.js');
 
 const mixed = [.24, .08, .23, .06, .28, .03, .08];
 const neutral = [.03, .01, .02, .08, .02, .03, .81];
 const only = label => labels.map(key => Number(key === label));
-
-function run(count = 16) {
-  const gate = createGate({ ...settings, holdMs: 5000 });
-  for (let i = 0; i < count; ++i) {
-    const t = 1000 * i / 3;
-    gate.observe(i % 2 ? mixed : only('fear'), t, t + 20);
-  }
-  return gate;
-}
 
 test('label order, sign and a mixed group without a single dominant label', () => {
   assert.deepEqual(labels, ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']);
@@ -41,85 +32,220 @@ test('malformed scores are treated as missing', () => {
   for (const vector of [null, [], [1], Array(7), [1,0,0,0,0,0,,], [1,0,0,0,0,0,1],
     [1.1,0,0,0,0,0,-.1], [NaN,0,0,0,0,0,1], [Infinity,0,0,0,0,0,1]]) {
     assert.equal(score(vector), null);
-    const gate = run();
-    assert.equal(gate.observe(vector, 5250, 5260).eligible, false);
-    assert.equal(gate.decide(5300, true).raised, false);
+    const gate = createGate();
+    fill(gate, 0, 3000);
+    assert.equal(gate.observe(vector, 3250, 3260).observedMs, 0);
+    assert.equal(gate.read(3300).value, null);
   }
 });
 
-test('five actual seconds, never 15 frames, a timer, or a burst of readings', () => {
-  const short = run(15);
-  assert.equal(short.decide(5010, true).raised, false);
-  const exact = run();
-  assert.equal(exact.read(5020).elapsed, 5000);
-  assert.equal(exact.decide(5020, true).raised, true);
-  const fast = createGate({ ...settings, holdMs: 5000 });
-  for (let i = 0; i < 100; ++i) fast.observe(mixed, i * 50, i * 50 + 1);
-  assert.equal(fast.read(5000).eligible, false);
-  const irregular = createGate({ ...settings, holdMs: 5000 });
-  for (const t of [0,650,1400,1800,2111,2711,3333,4020,4740,4999,5000]) {
-    assert.equal(irregular.observe(mixed, t, t).eligible, t === 5000);
+// Exact deadlines for the four-sentence recording at 24 kHz, in ms.
+const locks = [51807, 111455, 163342].map(frame => frame / 24);
+const trial = (windowMs = 3000, deadlines = locks) =>
+  createTrial(deadlines, { ...settings, windowMs });
+
+function fill(target, from, through, vector = mixed) {
+  let state;
+  for (let t = from; t <= through; t += 250) state = target.observe(vector, t, t, t);
+  return state;
+}
+
+test('a complete observed window is required, never a count of frames or a timer', () => {
+  assert.equal(settings.windowMs, 3000);
+  const gate = createGate();
+  for (let i = 0; i < 100; ++i) gate.observe(mixed, i, i);
+  assert.equal(gate.read(500).observedMs, 99);
+  assert.equal(gate.read(500).share, null);
+  assert.equal(fill(gate, 250, 2750).full, false);
+  assert.equal(gate.read(3100).majority, false);
+  const result = gate.observe(mixed, 3000, 3100);
+  assert.equal(result.negativeMs, 3000);
+  assert.equal(result.majority, true);
+});
+
+test('irregular samples count elapsed time, clip the left edge and exclude exactly half', () => {
+  const gate = createGate();
+  for (const t of [0, 9, 100, 512, 832, 1123, 1400, 1444]) gate.observe(mixed, t, t);
+  gate.observe(neutral, 1500, 1500);
+  gate.observe(neutral, 2250, 2250);
+  const tie = gate.observe(mixed, 3000, 3000);
+  assert.equal(tie.share, .5);
+  assert.equal(tie.majority, false);
+  assert.equal(gate.observe(mixed, 3555, 3555).negativeMs, 1500);
+  const stillTied = gate.observe(mixed, 4222, 4222);
+  assert.equal(stillTied.majority, false);
+  const above = gate.observe(mixed, 4501, 4501);
+  assert.equal(above.negativeMs, 1501);
+  assert.equal(above.majority, true);
+});
+
+test('interrupted evidence can pass even with fewer negative samples', () => {
+  const gate = createGate();
+  const neg = [0, 1000, 2000];
+  for (const i of neg) {
+    gate.observe(mixed, i, i + 10);
+    for (const d of [600, 700, 800, 900]) gate.observe(neutral, i + d, i + d + 10);
+  }
+  const state = gate.observe(neutral, 3000, 3010);
+  assert.equal(state.negative, false);
+  assert.equal(state.negativeMs, 1800);
+  assert.equal(state.share, .6);
+  assert.equal(state.majority, true);
+});
+
+test('loss, stale results, invalid times and dry periods clear history and pending cues', () => {
+  for (const [vector, at, receipt] of [
+    [null, 3200, 3210], [mixed, 3075, 3826], [mixed, 3000, 3100],
+    [mixed, 2980, 3100], [mixed, 3200, 3100], [mixed, 3751, 3751],
+    [mixed, NaN, 3200], [mixed, 3100, NaN]
+  ]) {
+    const t = trial();
+    assert.equal(fill(t, 0, 3000).pending, 3);
+    const result = t.observe(vector, at, receipt, receipt);
+    assert.equal(result.observedMs, 0);
+    assert.equal(result.pending, null);
+    assert.equal(result.outcome, 'cancelled');
+    assert.equal(t.commit(2, 4000, 4000), false);
+    assert.equal(t.commit(3, locks[1], locks[1]), false);
+  }
+  const t = trial();
+  fill(t, 0, 3000);
+  assert.equal(t.read(3750).pending, 3);
+  assert.equal(t.read(3751).pending, null);
+  assert.equal(t.read(3751).observedMs, 0);
+  assert.equal(fill(t, 4000, 6750).full, false);
+  assert.equal(fill(t, 7000, 7000).outcome, 'no-next');
+});
+
+test('choose by result arrival, never rewrite locked audio, even in the silent gap', () => {
+  for (const arrival of [locks[0], 2200, 2450]) {
+    const t = trial(2000);
+    fill(t, 0, 1750);
+    const result = t.observe(mixed, 2000, arrival, arrival);
+    assert.equal(result.pending, 3);
+    assert.equal(t.commit(2, arrival, arrival), false);
+    fill(t, 2500, 4500, neutral);
+    assert.equal(t.read(4500).majority, false);
+    assert.equal(t.commit(3, locks[1], locks[1]), true);
+    assert.equal(t.commit(3, locks[1], locks[1]), false);
+    assert.equal(t.read(locks[1]).pending, null);
   }
 });
 
-test('every interruption resets before the decision, even after threshold', () => {
-  for (const value of [null, neutral, only('happy'), only('surprise'), [.4,0,0,0,0,0,.6]]) {
-    const gate = run();
-    assert.equal(gate.read(5100).eligible, true);
-    assert.equal(gate.observe(value, 5300, 5301).elapsed, 0);
-    assert.equal(gate.observe(mixed, 5600, 5601).elapsed, 0);
-    assert.equal(gate.decide(5602, true).raised, false);
+test('a single run cannot change repeated sentences, a sustained recovery re-arms', () => {
+  for (const continues of [true, false]) {
+    const t = trial(1000, [1250, 4000, 5500]);
+    assert.equal(fill(t, 0, 1250).pending, 2);
+    assert.equal(t.commit(2, 1250, 1250), true);
+    fill(t, 1500, 2750, continues ? mixed : neutral);
+    const next = fill(t, 3000, 4000);
+    assert.equal(next.pending, continues ? null : 3);
+    assert.equal(t.commit(3, 4000, 4000), !continues);
+    assert.equal(fill(t, 4250, 5500).pending, null);
+    assert.equal(t.commit(4, 5500, 5500), false);
   }
+  const t = trial(1000, [1250, 4000]);
+  fill(t, 0, 1250);
+  t.commit(2, 1250, 1250);
+  fill(t, 1500, 2000, neutral);
+  assert.equal(fill(t, 2250, 4000).pending, null);
 });
 
-test('a stalled stream, stale inference, duplicate and out-of-order captures reset', () => {
-  assert.equal(run().decide(5751, true).raised, false);
-  for (const [t, now] of [[5751,5760], [5300,6051], [5000,5021], [4999,5022],
-    [5320,5310], [NaN,6011], [5330,Infinity]]) {
-    assert.equal(run().observe(mixed, t, now).elapsed, 0);
+test('late callbacks only roll forward while the original cue is fresh', () => {
+  for (const [late, running] of [[66, true], [0, false]]) {
+    const t = trial(1000, [1500, 3000]);
+    fill(t, 0, 1500);
+    assert.equal(t.commit(2, 1500 + late, 1500 + late, running), false);
+    assert.equal(t.read(1600).pending, 3);
+    fill(t, 1750, 3000);
+    assert.equal(t.commit(3, 3000, 3000), true);
   }
+  const t = trial(1000, [1500, 4000]);
+  fill(t, 0, 1500);
+  assert.equal(t.commit(2, 1600, 1600), false);
+  assert.equal(fill(t, 1750, 3750).pending, 3);
+  assert.equal(t.commit(3, 4000, 4000), false);
+  assert.equal(t.read(4000).outcome, 'expired');
+  assert.equal(t.observe(mixed, 4100, 4100, 4100).pending, null);
 });
 
-test('one immutable decision per instruction, with late results defaulting to normal', () => {
-  for (const inTime of [true, false]) {
-    const gate = run();
-    const decision = gate.decide(5100, inTime);
-    assert.equal(decision.raised, inTime);
-    assert.equal(gate.observe(null, 5300, 5301), decision);
-    assert.equal(gate.decide(5400, !inTime), decision);
-  }
-  assert.equal(createGate().decide(0, true).raised, false);
+test('stop or replay cancels the pending change and leaves no evidence for the next trial', () => {
+  const t = trial();
+  assert.equal(fill(t, 0, 3000).pending, 3);
+  t.cancel();
+  assert.equal(t.read(3050).pending, null);
+  assert.equal(t.read(3050).observedMs, 0);
+  const replay = trial();
+  assert.equal(fill(replay, 0, 2000).pending, null);
+  assert.equal(replay.commit(2, locks[0], locks[0]), false);
+  assert.equal(fill(replay, 2250, 4500, neutral).pending, 3);
+  replay.observe(null, 4520, 4530, 4530);
+  assert.equal(replay.commit(3, locks[1], locks[1]), false);
 });
 
-test('default is three seconds and every slider step needs a fresh qualifying sample', () => {
-  assert.equal(settings.holdMs, 3000);
-  for (let ms = 1000; ms <= 5000; ms += 100) {
-    const gate = ms === 3000 ? createGate() : createGate({ ...settings, holdMs: ms });
-    for (let t = 0; t < ms - 1; t += 333) {
-      assert.equal(gate.observe(mixed, t, t).eligible, false);
+function simulate(pattern, windowMs) {
+  const t = trial(windowMs);
+  const changed = [];
+  let next = 2, state;
+  for (let i = 0; i <= 28; ++i) {
+    const ms = i * 1000 / 3;
+    const lock = locks[next - 2];
+    if (ms >= lock) {
+      if (t.commit(next, lock, lock)) changed.push(next);
+      next++;
     }
-    assert.equal(gate.observe(mixed, ms - 1, ms - 1).eligible, false);
-    assert.equal(gate.read(ms).eligible, false);
-    assert.equal(gate.observe(mixed, ms, ms).eligible, true);
-    assert.equal(gate.decide(ms + 1, true).raised, true);
+    state = t.observe(example(pattern, i), ms, ms, ms);
+  }
+  return { changed, outcome: state.outcome };
+}
+
+test('six preview patterns across every 0.1 s window setting', () => {
+  for (let w = 1000; w <= 5000; w += 100) {
+    const firstFull = Math.ceil(3 * w / 1000) * 1000 / 3;
+    const next = locks.findIndex(deadline => deadline > firstFull) + 2;
+    for (const pattern of ['mixed', 'sustained']) {
+      assert.deepEqual(simulate(pattern, w).changed, [next], pattern + ' ' + w);
+    }
+    assert.deepEqual(simulate('late', w).changed, [4]);
+    assert.deepEqual(simulate('last', w), { changed: [], outcome: 'no-next' });
+    assert.deepEqual(simulate('brief', w).changed, []);
+    assert.deepEqual(simulate('neutral', w).changed, []);
   }
 });
 
-test('brief dips, interrupted evidence and late callbacks stay normal at every duration', () => {
-  for (const holdMs of [1000, 2400, 3000, 5000]) {
-    const config = { ...settings, holdMs };
-    const brief = createGate(config);
-    brief.observe(mixed, 0, 0);
-    assert.equal(brief.observe(mixed, 1000 / 3, 340).eligible, false);
-    brief.observe(neutral, 2000 / 3, 680);
-    assert.equal(brief.decide(700, true).raised, false);
-    for (const reason of ['missing', 'stale', 'late']) {
-      const gate = createGate(config);
-      for (let t = 0; t <= holdMs; t += 100) gate.observe(mixed, t, t);
-      assert.equal(gate.read(holdMs).eligible, true);
-      if (reason === 'missing') gate.observe(null, holdMs + 20, holdMs + 30);
-      const now = holdMs + (reason === 'stale' ? settings.maxGapMs + 1 : 50);
-      assert.equal(gate.decide(now, reason !== 'late').raised, false);
-    }
+test('each pitch variant preserves the recorded sentence lengths and silent gaps', () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  function pcm(path, frames) {
+    const bytes = readFileSync(join(__dirname, '..', 'audio', path + '.wav'));
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.readUInt16LE(20), 1);
+    assert.equal(bytes.readUInt16LE(22), 1);
+    assert.equal(bytes.readUInt32LE(24), 24000);
+    assert.equal(bytes.readUInt16LE(34), 16);
+    assert.equal(bytes.toString('ascii', 36, 40), 'data');
+    assert.equal(bytes.readUInt32LE(40), frames * 2);
+    assert.equal(bytes.length, 44 + frames * 2);
+    return bytes.subarray(44);
   }
+  const gap = Buffer.alloc(4800 * 2);
+  const original = Buffer.concat([
+    pcm('comparisons/mirrors', 111455).subarray(56607 * 2), gap,
+    pcm('comparisons/blind-spot', 108931)
+  ]);
+  const clips = [original];
+  for (let step = 1; step <= 6; step++) {
+    const data = pcm('valence/plus-' + step, original.length / 2);
+    assert.ok(data.subarray(54848 * 2, 59648 * 2).equals(gap));
+    assert.ok(data.subarray(106735 * 2, 111535 * 2).equals(gap));
+    for (const [a, b] of [[0, 54848], [59648, 106735], [111535, 168579]]) {
+      const sentence = data.subarray(a * 2, b * 2);
+      assert.ok(!clips.some(clip => clip.subarray(a * 2, b * 2).equals(sentence)));
+    }
+    clips.push(data);
+  }
+  assert.ok(clips[2].subarray(0, 54848 * 2).equals(
+    pcm('comparisons/mirrors-up', 111455).subarray(56607 * 2)));
+  assert.ok(clips[2].subarray(111535 * 2).equals(
+    pcm('comparisons/blind-spot-up', 108931).subarray(51887 * 2)));
 });

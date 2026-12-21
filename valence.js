@@ -5,7 +5,8 @@
 const Valence = (() => {
   const labels = Object.freeze(['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']);
   const settings = Object.freeze({
-    fps: 3, holdMs: 3000, maxGapMs: 750,
+    fps: 3, windowMs: 3000, maxGapMs: 750,
+    rearmMs: 1000, cueLifeMs: 3000, lockGraceMs: 65,
     cutoff: -0.50, minNegative: 0.65, minLead: 0.05
   });
 
@@ -24,43 +25,143 @@ const Valence = (() => {
     return { value, negative };
   }
 
-  // One gate per instruction. Timestamps in ms from one monotonic clock.
-  // Only the span between actual observations counts. A timer cannot turn a
-  // single held/stalled frame into a qualifying run.
+  // Only intervals between two valid captures count. Assign each closed
+  // interval to the reading at its left edge, clipping to the moving window.
+  // No extrapolation from the last sample, even on a timer or a dry stream.
   function createGate(cfg = settings) {
-    let last = null, start = null, sample = null, decision = null;
-    function clear() { last = start = sample = null; }
-    function read(now) {
-      if (decision) return decision;
-      if (!Number.isFinite(now) || (last !== null && (now < last || now - last > cfg.maxGapMs))) clear();
-      const elapsed = start === null ? 0 : last - start;
-      return { value: sample?.value ?? null, negative: !!sample?.negative,
-        elapsed, eligible: elapsed >= cfg.holdMs };
+    const samples = [];
+    const windowMs = cfg.windowMs;
+    const tolerance = 1e-6; // ms, for fractional sample times at 3 Hz
+    const empty = { value: null, negative: false, observedMs: 0, negativeMs: 0,
+      full: false, share: null, majority: false };
+    let state = empty;
+
+    function reset() {
+      samples.length = 0;
+      state = empty;
+      return state;
     }
-    function observe(values, captured, received) {
-      if (decision) return decision;
-      if (!Number.isFinite(captured) || !Number.isFinite(received) ||
-          received < captured || received - captured > cfg.maxGapMs ||
-          (last !== null && captured <= last)) {
-        clear();
-        return read(received);
+
+    function read(now) {
+      const last = samples.at(-1);
+      if (last && (!Number.isFinite(now) || now < last.at || now - last.at > cfg.maxGapMs)) {
+        return reset();
       }
-      if (last !== null && captured - last > cfg.maxGapMs) clear();
-      sample = score(values, cfg);
-      last = captured;
-      if (!sample?.negative) start = null;
-      else start ??= captured;
+      return state;
+    }
+
+    function observe(values, captured, received) {
+      const current = score(values, cfg);
+      const last = samples.at(-1);
+      if (!current || !Number.isFinite(captured) || !Number.isFinite(received) ||
+          received < captured || received - captured > cfg.maxGapMs ||
+          (last && captured <= last.at)) return reset();
+      if (last && captured - last.at > cfg.maxGapMs) reset();
+
+      samples.push({ at: captured, negative: current.negative });
+      const left = captured - windowMs;
+      while (samples.length > 1 && samples[1].at <= left) samples.shift();
+      let negativeMs = 0;
+      for (let i = 1; i < samples.length; i++) {
+        const prev = samples[i - 1];
+        if (prev.negative) negativeMs += samples[i].at - Math.max(left, prev.at);
+      }
+      const observedMs = Math.min(windowMs, captured - samples[0].at);
+      const full = observedMs >= windowMs - tolerance;
+      const majority = full && negativeMs > windowMs / 2 + tolerance;
+      state = { ...current, observedMs, negativeMs, full, majority,
+        share: full ? Math.min(1, negativeMs / windowMs) : null };
+      return state;
+    }
+
+    return { observe, read, reset };
+  }
+
+  // Locks are ordered audio-clock deadlines in ms for sentences 2, 3, ...
+  // Evidence age uses a monotonic capture clock. The audio clock at RECEIPT
+  // selects the next unlocked sentence, even for a slow inference result.
+  function createTrial(locks, cfg = settings) {
+    const gate = createGate(cfg);
+    let queued = null, armed = true, recovery = null, committed = 1;
+    let outcome = 'waiting';
+
+    function loseSignal() {
+      if (queued) outcome = 'cancelled';
+      queued = null;
+      armed = true;
+      recovery = null;
+    }
+
+    function read(now) {
+      const state = gate.read(now);
+      if (state.value === null) loseSignal();
+      if (queued && now >= queued.expires) {
+        queued = null;
+        outcome = 'expired';
+      }
+      return { ...state, pending: queued?.sentence ?? null, outcome };
+    }
+
+    function assign(position, expires) {
+      const index = locks.findIndex((lock, i) => lock > position && i + 2 > committed);
+      queued = index < 0 ? null : { sentence: index + 2, expires };
+      outcome = queued ? 'queued' : 'no-next';
+    }
+
+    function observe(values, captured, received, position) {
+      read(received);
+      const state = gate.observe(values, captured, received);
+      if (state.observedMs === 0) loseSignal();
+      if (state.majority) {
+        recovery = null;
+        if (armed && !queued) {
+          armed = false;
+          assign(position, received + cfg.cueLifeMs);
+        }
+      } else if (state.full && !armed && !queued) {
+        recovery ??= captured;
+        if (captured - recovery >= cfg.rearmMs - 1e-6) armed = true;
+      }
       return read(received);
     }
-    function decide(now, inTime) {
-      if (!decision) {
-        const state = read(now);
-        decision = Object.freeze({ ...state, raised: inTime === true && state.eligible });
+
+    // Called once per boundary. A late scheduler leaves the existing audio
+    // untouched. The same cue can move forward only within its original TTL.
+    function commit(sentence, now, position, running = true) {
+      const lock = locks[sentence - 2];
+      if (sentence !== committed + 1 || lock == null || position < lock) return false;
+      committed = sentence;
+      read(now);
+      if (queued?.sentence !== sentence) return false;
+      if (!running || position - lock > cfg.lockGraceMs) {
+        assign(position, queued.expires);
+        return false;
       }
-      return decision;
+      queued = null;
+      outcome = 'applied';
+      return true;
     }
-    return { read, observe, decide };
+
+    function cancel() {
+      gate.reset();
+      loseSignal();
+    }
+    return { read, observe, commit, cancel };
   }
-  return { labels, settings, score, createGate };
+
+  // A fixed, camera-free trace goes through the same score and rolling gate.
+  // Each tick is one third of a second. "Mixed" alternates two on, one off.
+  function example(pattern, tick) {
+    const negative = pattern === 'sustained' ||
+      (pattern === 'mixed' && tick % 3 !== 2) ||
+      (pattern === 'late' && tick >= 12) ||
+      (pattern === 'last' && tick >= 19) ||
+      (pattern === 'brief' && tick === 3);
+    if (!negative) return [.03, .01, .02, .08, .02, .03, .81];
+    return tick % 2 ? [.24, .08, .23, .06, .28, .03, .08]
+      : [.28, .08, .24, .06, .23, .03, .08];
+  }
+
+  return { labels, settings, score, createGate, createTrial, example };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Valence;
