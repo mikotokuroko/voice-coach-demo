@@ -2,7 +2,7 @@
 
 // Dedicated worker. All inputs are RGBA pixels. No identity models or network
 // inference. OpenCV.js loads the bundled cascade and the DeepFace ONNX graph.
-const labels = ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral'];
+importScripts('../valence.js?v=7');
 let cvApi, detector, network;
 
 async function load(name) {
@@ -42,7 +42,7 @@ function predict(gray) {
     network.setInput(blob);
     scores = network.forward();
     const values = Array.from(scores.data32F);
-    if (values.length !== labels.length || !values.every(x => Number.isFinite(x) && x >= 0) ||
+    if (values.length !== Valence.labels.length || !values.every(x => Number.isFinite(x) && x >= 0 && x <= 1) ||
         Math.abs(values.reduce((total,x) => total+x,0)-1) > .005) {
       throw new Error('Bad expression output');
     }
@@ -91,12 +91,9 @@ function analyze({ width, height, buffer }) {
     if (mean < .10 || mean > .94 || squares/pixels.length - mean*mean < .0025) {
       return { state:'lighting' };
     }
-    const scores = predict(patch);
-    const best = Math.max(...scores);
-    const label = labels[scores.indexOf(best)];
-    // Conservative demo filter. Scores are uncalibrated expression outputs.
-    if (best < .60) return { state:'unclear' };
-    return { state: 'match', label };
+    // Keep all seven scores. A mixed negative signal can have no dominant
+    // individual class. The main thread applies the same rule as the preview.
+    return { state:'scores', scores:predict(patch) };
   } finally {
     while (owned.length) owned.pop().delete();
   }

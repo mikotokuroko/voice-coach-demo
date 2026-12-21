@@ -5,14 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#18191b">
-  <meta name="description" content="Simulate confusion or anger to see how a coach adapts. Try live expression replies with on-device video.">
+  <meta name="description" content="Test a five-second expression signal with synthetic scores or an optional on-device camera. Compare the same spoken instruction at two pitches.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="pitch.js?v=6" defer></script>
-  <script src="compare.js?v=6" defer></script>
-  <script src="coach.js?v=6" defer></script>
-  <script src="camera.js?v=5" defer></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script src="pitch.js?v=7" defer></script>
+  <script src="compare.js?v=7" defer></script>
+  <script src="valence.js?v=7" defer></script>
+  <script src="lesson.js?v=7" defer></script>
+  <script src="coach.js?v=7" defer></script>
+  <script src="camera.js?v=7" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -23,6 +25,7 @@
         <h1>Voice coach</h1>
       </div>
       <div class="tools">
+        <button type="button" id="preview" aria-pressed="true">Valence preview</button>
         <button type="button" id="camera" aria-label="Start camera" aria-pressed="false"><span id="camera-action">Start camera</span>
         </button>
         <button type="button" id="clear" aria-label="Clear selection and stop audio" title="Clear">
@@ -32,7 +35,7 @@
         </button>
       </div>
     </header>
-    <p id="directions">Choose Angry or Confusion to simulate a detection. Camera video stays on your device.</p>
+    <p id="directions">Choose a face for a manual example. Camera video stays on your device.</p>
     <div class="choices" role="group" aria-labelledby="directions">
         <button type="button" class="pick" data-key="happy" aria-pressed="false">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -55,7 +58,7 @@
           </svg>
           <span>Sad</span>
         </button>
-        <button type="button" class="pick" data-key="angry" aria-pressed="true" title="Simulate an Angry expression">
+        <button type="button" class="pick" data-key="angry" aria-pressed="false" title="Simulate an Angry expression">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#ff806b"/>
             <g fill="none" stroke="#292432" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M18 29 Q28 35 41 38 M59 38 Q72 35 82 29 M31 74 Q50 54 69 74"/><path d="M33 47v3M67 47v3" stroke-width="10"/></g>
@@ -92,12 +95,52 @@
         </button>
     </div>
     <noscript>Enable JavaScript to play the examples.</noscript>
+    <section id="valence" aria-labelledby="lesson-title" hidden>
+      <div class="compare-head">
+        <div class="summary">
+          <p>Experimental valence · <span id="input-kind">Synthetic preview</span></p>
+          <h2 id="lesson-title">Mirrors and blind spots</h2>
+        </div>
+        <div id="signals" role="group" aria-label="Synthetic score patterns">
+          <button type="button" data-pattern="sustained" aria-pressed="true">Sustained negative</button>
+          <button type="button" data-pattern="brief" aria-pressed="false">Brief dip</button>
+          <button type="button" data-pattern="neutral" aria-pressed="false">Neutral</button>
+        </div>
+      </div>
+      <div class="lesson-grid">
+        <div class="meter">
+          <div class="reading">
+            <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
+            <div>
+              <h3 title="Happy minus angry, disgust, fear and sad. An experimental expression score.">Valence proxy</h3>
+              <strong id="valence-score">—</strong>
+            </div>
+          </div>
+          <div class="streak">
+            <div><span>Negative run</span><span id="run-time">0.0 / 5 s</span></div>
+            <progress id="run-bar" aria-label="Continuous negative score" value="0" max="5000"></progress>
+            <p id="signal-state">Ready</p>
+          </div>
+        </div>
+        <div class="script">
+          <p id="lead-in"><span></span> <span></span> <span></span></p>
+          <div class="target">
+            <h3>Next sentence <span id="delivery">Original pitch · 181 Hz</span></h3>
+            <p id="target-line"></p>
+          </div>
+        </div>
+      </div>
+      <div class="trial-actions">
+        <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
+          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
+            <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+          </svg>
+        </button>
+        <p id="lesson-status" role="status"></p>
+      </div>
+    </section>
     <section id="result" aria-labelledby="label" data-key="happy" hidden>
       <div class="image">
-        <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
-        <svg id="waiting" hidden aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
-          <path d="M11 31V16Q11 11 16 11H31M69 11H84Q89 11 89 16V31M89 69V84Q89 89 84 89H69M31 89H16Q11 89 11 84V69M37 39V45M63 39V45M34 62Q50 77 66 62"/>
-        </svg>
         <img id="portrait" src="art/happy.png" width="448" height="448" alt="">
       </div>
       <div class="message">

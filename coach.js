@@ -16,7 +16,7 @@ const listen = byID('listen');
 const error = byID('error');
 const clear = byID('clear');
 let session = null;
-let selected = 'angry';
+let selected = null;
 let current = null;
 let animation = 0;
 
@@ -34,19 +34,15 @@ function progress(fraction) {
 function stop(finished = false) {
   comparison.stop();
   pitchTrial.stop();
+  lesson.stop();
   cancelAnimationFrame(animation);
   const prior = current;
   current = null;
   if (prior) {
     prior.onended = prior.onerror = null;
-    if (prior instanceof HTMLAudioElement) {
-      prior.pause();
-      prior.removeAttribute('src');
-      prior.load();
-    } else {
-      try { prior.stop(); } catch { /* already ended */ }
-      prior.disconnect();
-    }
+    prior.pause();
+    prior.removeAttribute('src');
+    prior.load();
   }
   progress(finished ? 1 : 0);
   setVerb(finished ? 'Replay' : 'Play');
@@ -55,37 +51,32 @@ function stop(finished = false) {
 function select(key) {
   if (session) endCamera(session);
   stop();
+  lesson.hide();
+  byID('preview').setAttribute('aria-pressed', String(key === 'valence'));
   byID('empty').textContent = 'Pick a face to play a new reply.';
-  document.querySelector('.player').hidden = false;
   selected = key;
   error.hidden = true;
   choices.forEach(button => button.setAttribute('aria-pressed', String(key === button.dataset.key)));
-  const comparing = key === 'confusion' || key === 'angry';
+  const comparing = key === 'confusion' || key === 'angry' || key === 'valence';
   if (key !== 'angry') comparison.hide();
   if (key !== 'confusion') pitchTrial.hide();
   result.hidden = !key || comparing;
   byID('empty').hidden = Boolean(key);
   clear.disabled = !key;
   if (!key) return;
+  if (key === 'valence') { lesson.show(); return; }
   if (key === 'confusion') { pitchTrial.show(); return; }
   if (key === 'angry') { comparison.show(key); return; }
   byID('portrait').src = 'art/' + key + '.png';
-  showReply(key, false);
+  showReply(key);
 }
 
-function showReply(key, live) {
-  selected = key;
+function showReply(key) {
   result.dataset.key = key;
-  if (live && key === 'angry') {
-    comparison.show(key, session);
-    return;
-  }
-  comparison.hide();
   const clip = examples[key];
   error.hidden = true;
-  document.querySelector('.player').hidden = false;
   const name = key[0].toUpperCase() + key.slice(1);
-  byID('label').textContent = live ? 'Live camera · ' + name : name + ' example';
+  byID('label').textContent = name + ' example';
   byID('reply').textContent = clip.reply;
   byID('duration').textContent = clip.seconds.toFixed(1) + 's';
   const bars = clip.bars.map((height, i) => 'M' + (i * 5 + 2.5) + ' ' + (23 - height / 2) + 'v' + height);
@@ -93,11 +84,9 @@ function showReply(key, live) {
 }
 
 function play() {
-  if (!selected) return;
+  if (!examples[selected]) return;
   stop();
   error.hidden = true;
-  if (session) return speakLive(session, selected);
-  if (selected === 'confusion' || selected === 'angry') return;
   const audio = new Audio('audio/' + selected + '.wav');
   current = audio;
   setVerb('Stop');
@@ -125,6 +114,7 @@ choices.forEach(button => button.addEventListener('click', () => {
 }));
 listen.addEventListener('click', () => current ? stop() : play());
 clear.addEventListener('click', () => select(null));
+byID('preview').addEventListener('click', () => select('valence'));
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (session) endCamera(session);
@@ -136,7 +126,8 @@ function suspend() {
 }
 window.addEventListener('pagehide', suspend);
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
-select(location.hash === '#confusion' ? 'confusion' : selected);
+select(['confusion', 'angry'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'valence');
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#confusion' && selected !== 'confusion') select('confusion');
+  const key = location.hash.slice(1);
+  if (['valence', 'confusion', 'angry'].includes(key) && (selected !== key || session)) select(key);
 });

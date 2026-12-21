@@ -216,5 +216,6 @@ const pitchTrial = (() => {
   play.addEventListener('click', () => pending ? stop() : start(false));
   detect.addEventListener('click', () => pending ? signal(pending) : start(true));
   el('another').addEventListener('click', show);
-  return { show, stop, hide };
+  // The valence trial reuses the same recordings, timings and transcript.
+  return { show, stop, hide, sceneFor: key => scenes.find(item => item.key === key) };
 })();

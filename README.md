@@ -1,6 +1,46 @@
 # Voice coach
 
-[Try the pitch demo](https://mikotokuroko.github.io/voice-coach-demo/#confusion) or [open the main demo](https://mikotokuroko.github.io/voice-coach-demo/).
+[Open the valence preview](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+
+## Try the five-second rule
+
+Press the triangle to play **Mirrors and blind spots**. All conditions have exactly the same words, speaker, timing and pauses. The only possible change is a two-semitone increase in the last sentence, “Explain why the mirror misses the cyclist.” Its median voiced pitch rises from 181 to 204 Hz.
+
+| Synthetic preview | Score sequence | Expected last sentence |
+| --- | --- | --- |
+| Sustained negative | −0.77 with alternating top labels | Raised by two semitones |
+| Brief dip | About 2.5 seconds negative, then neutral | Original pitch |
+| Neutral | Zero throughout | Original pitch |
+
+These previews use fixed seven-score vectors and the same gate and playback code as the camera. They require no video or model download. The meter shows the most recent score and the uninterrupted time between qualifying samples, capped at five seconds. The display freezes at the decision for comparison. A replay starts with no evidence.
+
+**Start camera** preloads the model and both voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, **Valence preview**, a manual example, reset, Escape or leaving the tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
+
+## Experimental expression score
+
+The worker runs the DeepFace expression **ONNX model** through OpenCV.js in WebAssembly. The Python package is not running in the browser. OpenCV detects a single complete face, scales its crop to 224 × 224, converts to grayscale and resizes to 48 × 48. The web crop omits eye alignment. The seven outputs follow the [DeepFace label order](https://github.com/serengil/deepface/blob/master/deepface/models/demography/DemographyUtils.py). They are bounded, checked to sum to approximately one, then normalized.
+
+```text
+[angry, disgust, fear, happy, sad, surprise, neutral]
+N = angry + disgust + fear + sad
+V = happy − N
+```
+
+V ranges from −1 to +1. Neutral and surprise contribute no signed weight. A sample qualifies only if **all three** checks in [valence.js](valence.js) pass.
+
+- V is at most −0.50.
+- N is at least 0.65.
+- The largest of the four negative scores leads the largest of happy, neutral and surprise by at least 0.05. Ties and ambiguous leaders default to normal.
+
+There is no single-label trigger. Negative labels can change during the run. These are adjustable engineering choices to reject weak and mixed evidence. The score is an experimental proxy for facial expressions. It does not measure internal feelings or confusion, reproduce iMotions/AFFDEX, or use a verified lab formula. No threshold, pitch effect, classification accuracy or driving outcome has been validated in a participant study.
+
+## Timing and fallback
+
+- The target is three **inference samples** per second (about 333 ms apart), with at most one frame in flight. The requested camera stream rate is separate. Timing uses monotonic capture timestamps. A qualifying run must span at least 5,000 ms, including a fresh observation at or beyond the threshold. Even 15 evenly spaced samples at 3 Hz span only 4.67 seconds.
+- Missing, multiple, partial or poorly lit faces, invalid scores, nonqualifying observations and sample gaps or result ages above 750 ms reset the run. A timer alone cannot complete it. A return to normal before the decision cancels eligibility.
+- The eight existing first sentences last 1.71–2.58 s. A five-second signal starting with any one of them cannot reach its own second sentence. The valence example plays the existing mirrors and blind-spot pairs in sequence with a fixed 200 ms pause between the recordings. The manual examples are unchanged.
+- Playback schedules the original audio immediately. The decision occurs once at the end of sentence three (about 6.806 s). On a timely qualifying result, Web Audio switches in the middle of the existing silent gap. The final sentence is scheduled at 7.006 s, and both versions end at 9.383 s. A late callback, stale signal or lost face leaves the normal continuation in place. There is no extra speech or wait for a prediction.
+- The demo settings for score thresholds, duration, freshness and sampling are grouped in `Valence.settings` in [valence.js](valence.js). Run `node --test tests/valence.test.cjs` with Node 20+ to check synthetic traces without a browser or camera.
 
 ## Confusion simulation
 
@@ -15,24 +55,13 @@ There are no added words, extra explanations or speed changes. The signal is sim
 
 Each pair uses the same synthetic speaker and the same source recording. Both files have identical length, sentence 1 samples and 200 ms pause. The second sentence uses a [Praat](https://praat.org/manual/Manipulation.html) overlap-add resynthesis with a pitch tier multiplied by `2^(2/12)` and its original RMS level restored. Pitch readouts are the rounded median voiced F0 in each recording. These estimates can differ slightly from the target ratio. Both files load before speech starts. The player switches at the midpoint of the silent gap on the Web Audio clock. A repeated signal or one after sentence 1 has ended cannot change the current trial. A new trial starts at normal pitch. The two-semitone shift is a demonstration setting. Perceived effects require listener testing.
 
-## Other examples
+## Other manual examples
 
-The main demo opens silently on **Angry**. Select **Anger detected** to reveal and hear a reworded response. **Reset** restores the original instruction. This one example varies both the words and the delivery. **Intended tone** describes a design choice. Pitch is the median voiced frequency in Hz. Pace is words per minute including pauses within each reading. The six other buttons each play a short reply. Any test button ends camera mode.
-
-**Start camera** loads the detection tools, then asks for video access. Keep one face centered and well lit. A steady expression label triggers one matching response. When DeepFace returns `angry`, the demo shows the same comparison automatically and plays only the adapted response. The camera cannot detect confusion. Use **Stop camera**, the reset icon, Escape or a test button to end capture. Hiding the tab also stops capture. If you cancel while a browser permission prompt is open, dismiss the prompt too.
+Select **Angry** and then **Anger detected** to reveal and hear the reworded response. **Reset** restores the original. This manual comparison varies the words and the delivery. **Intended tone** describes a design choice. Pace is words per minute including pauses. The six other face buttons each play one short reply. Live camera scores never select these responses.
 
 ## Privacy and limits
 
-Use the camera only with consent. The app requests video only. Face detection and classification run in a browser worker. The demo does not identify people, record video, store frames or send video or predictions to a server. It loads the model and all seven possible live replies from this site before starting capture. As with any GitHub Pages site, the host receives normal file requests.
-
-The labels describe model outputs for visible expressions. They cannot establish a person's feelings or confusion. Lighting, framing and head position can change a prediction. This is a demonstration with synthetic test inputs. It has no validated driving or teaching policy.
-
-## How it works
-
-- OpenCV.js uses a frontal face cascade to find a single fully visible face. Empty, multiple, poorly lit, partial or uncertain inputs clear the reply.
-- The crop is normalized, resized to 224 × 224, converted to grayscale and resized to 48 × 48. OpenCV DNN runs the [DeepFace expression model](https://github.com/serengil/deepface_models/releases/tag/v1.0) in WebAssembly. The label order follows [DeepFace](https://github.com/serengil/deepface/blob/master/deepface/models/demography/DemographyUtils.py). The web crop omits eye alignment, so it can differ from the Python pipeline.
-- The demo samples up to four frames per second. It requires a top score of at least 0.60 and three consecutive matching readings. Automatic replies start at least four seconds apart. A held label stays quiet until another label speaks or no face has been detected for two seconds. These are demo controls for repetition and noise. The scores are uncalibrated.
-- The first camera start fetches roughly 18 MB of model and runtime files before compression and caching. Manual examples work independently.
+Use the camera only with consent. The app requests video only. The worker processes frames locally during the listening window. The app does not identify people, store frames, record video or upload images or scores. Camera mode loads its model and all lesson audio before capture so that scores never select network requests. The host receives ordinary requests for site files. Lighting, head position and cropping can affect predictions.
 
 ## Assets and local use
 
