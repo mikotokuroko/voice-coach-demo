@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#18191b">
-  <meta name="description" content="Compare pitch changes on the next available sentence using a rolling expression window, synthetic scores or an optional on-device camera.">
+  <meta name="theme-color" content="#15171a">
+  <meta name="description" content="Hear a response for each emotion or try the experimental valence demo with simulated input or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=9" defer></script>
-  <script src="lesson.js?v=9" defer></script>
-  <script src="coach.js?v=7" defer></script>
-  <script src="camera.js?v=9" defer></script>
+  <script src="lesson.js?v=10" defer></script>
+  <script src="coach.js?v=10" defer></script>
+  <script src="camera.js?v=10" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -24,19 +24,15 @@
         <img src="icon.svg" width="48" height="48" alt="">
         <h1>Voice coach</h1>
       </div>
-      <div class="tools">
-        <button type="button" id="preview" aria-pressed="true">Valence preview</button>
-        <button type="button" id="camera" aria-label="Start camera" aria-pressed="false"><span id="camera-action">Start camera</span>
-        </button>
-        <button type="button" id="clear" aria-label="Clear selection and stop audio" title="Clear">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 4v6h6M4 10a8.25 8.25 0 1 1 .65 6"/>
-        </svg>
-        </button>
+      <div class="tabs" role="tablist" aria-label="Voice coach demos">
+        <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="true">Emotions</button>
+        <button type="button" id="valence-tab" role="tab" aria-controls="valence" aria-selected="false" tabindex="-1">Valence</button>
       </div>
     </header>
-    <p id="directions">Choose a face for a manual example. Camera video stays on your device.</p>
-    <div class="choices" role="group" aria-labelledby="directions">
+    <noscript>Enable JavaScript to play the examples.</noscript>
+
+    <section id="emotions" role="tabpanel" aria-labelledby="emotions-tab">
+      <div class="choices" role="group" aria-label="Choose an emotion">
         <button type="button" class="pick" data-key="happy" aria-pressed="false">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
             <circle cx="50" cy="50" r="48" fill="#ffc550"/>
@@ -93,24 +89,150 @@
           </svg>
           <span>Confusion</span>
         </button>
-    </div>
-    <noscript>Enable JavaScript to play the examples.</noscript>
-    <section id="valence" aria-labelledby="lesson-title" hidden>
-      <div class="compare-head">
-        <div class="summary">
-          <p>Experimental valence · <span id="input-kind">Synthetic preview</span></p>
-          <h2 id="lesson-title">Mirrors and blind spots</h2>
+      </div>
+      <section id="result" aria-labelledby="label" data-key="happy" hidden>
+        <div class="image">
+          <img id="portrait" src="art/happy.png" width="448" height="448" alt="">
         </div>
-        <div id="signals" role="group" aria-label="Synthetic score patterns">
-          <button type="button" data-pattern="mixed" aria-pressed="true" title="Two negative samples, one neutral, repeating">Mixed</button>
-          <button type="button" data-pattern="late" aria-pressed="false" title="Negative signal from four seconds onward">Late signal</button>
-          <button type="button" data-pattern="last" aria-pressed="false" title="The majority arrives after the last available sentence">Too late</button>
-          <button type="button" data-pattern="sustained" aria-pressed="false" title="One uninterrupted negative signal">Sustained</button>
-          <button type="button" data-pattern="brief" aria-pressed="false" title="One negative sample">Brief dip</button>
-          <button type="button" data-pattern="neutral" aria-pressed="false" title="No negative signal">Neutral</button>
+        <div class="message">
+          <h2 id="label" aria-live="polite">Happy example</h2>
+          <p id="reply">Nice work! Ready for the next step?</p>
+          <div class="player">
+            <button type="button" id="listen" aria-label="Play reply">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+                <path id="play-sign" d="M5 3Q5 1.5 6.5 2.4L18 9.1Q19.5 10 18 10.9L6.5 17.6Q5 18.5 5 17Z"/>
+                <rect id="stop-sign" x="3" y="3" width="14" height="14" rx="2.6"/>
+              </svg>
+            </button>
+            <svg id="wave" viewBox="0 0 415 46" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <clipPath id="heard"><rect id="progress" width="0" height="46"/></clipPath>
+                <path id="bars" stroke-width="3.2" stroke-linecap="round"/>
+              </defs>
+              <use href="#bars" stroke="currentColor" opacity=".35"/>
+              <use href="#bars" stroke="currentColor" clip-path="url(#heard)"/>
+            </svg>
+            <span id="duration" aria-hidden="true"></span>
+          </div>
+          <p id="error" role="alert" hidden></p>
+        </div>
+      </section>
+      <section id="compare" aria-labelledby="topic" hidden>
+        <div class="compare-head">
+          <div class="summary">
+            <p><span id="source" aria-live="polite"></span></p>
+            <h2 id="topic" aria-live="polite"></h2>
+          </div>
+          <div class="pair-actions">
+            <button type="button" id="reset-pair" hidden>Reset</button>
+          </div>
+        </div>
+        <div class="versions">
+          <article class="version" id="before" aria-labelledby="before-title">
+            <div class="version-heading">
+              <h3 id="before-title">Original response</h3>
+              <button type="button" class="play-one" data-play="before" aria-label="Play original response">
+                <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
+              </button>
+            </div>
+            <p class="line"></p>
+            <dl class="delivery">
+              <div><dt>Intended tone</dt><dd class="tone"></dd></div>
+              <div><dt>Pitch</dt><dd class="pitch"></dd></div>
+              <div><dt>Pace</dt><dd class="pace"></dd></div>
+            </dl>
+          </article>
+          <div id="trigger-panel">
+            <button type="button" id="detect" aria-controls="after"></button>
+          </div>
+          <article class="version" hidden id="after" aria-labelledby="after-title">
+            <div class="version-heading">
+              <h3 id="after-title">Adapted response</h3>
+              <button type="button" class="play-one" data-play="after" aria-label="Play adapted response">
+                <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
+              </button>
+            </div>
+            <p class="line"></p>
+            <dl class="delivery">
+              <div><dt>Intended tone</dt><dd class="tone"></dd></div>
+              <div><dt>Pitch</dt><dd class="pitch"></dd></div>
+              <div><dt>Pace</dt><dd class="pace"></dd></div>
+            </dl>
+          </article>
+        </div>
+        <p class="wording" hidden><strong>Wording</strong><span id="word-change"></span></p>
+        <p id="pair-error" role="alert" hidden></p>
+      </section>
+      <section id="pitch-test" aria-labelledby="pitch-topic" hidden>
+        <div class="compare-head">
+          <div class="summary">
+            <p>Confusion simulation<span id="ordinal"></span></p>
+            <h2 id="pitch-topic" aria-live="polite"></h2>
+          </div>
+          <div class="pair-actions"><button type="button" id="another">Next example</button></div>
+        </div>
+        <div class="versions">
+          <article class="version" id="sentence-one">
+            <h3>Sentence 1</h3>
+            <p class="line"></p>
+            <div class="frequency"><span>Original pitch</span><strong id="first-hz"></strong></div>
+          </article>
+          <article class="version" id="sentence-two">
+            <h3>Sentence 2</h3>
+            <p class="line"></p>
+            <div class="frequency"><span id="second-shift">Original pitch</span><strong id="second-hz"></strong></div>
+          </article>
+        </div>
+        <div class="trial-actions">
+          <button type="button" class="play-one" id="play-trial" aria-label="Play both sentences at normal pitch">
+            <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
+              <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+            </svg>
+          </button>
+          <button type="button" id="confusion-cue" title="Simulate a signal during sentence 1">Confusion detected</button>
+          <p id="pitch-status" role="status"></p>
+        </div>
+      </section>
+    </section>
+
+    <section id="valence" role="tabpanel" aria-labelledby="valence-tab" hidden>
+      <div class="lesson-head">
+        <h2 id="lesson-title">Mirrors and blind spots</h2>
+        <div class="input-tools">
+          <label id="input-kind" for="signals">Example</label>
+          <select id="signals" autocomplete="off" aria-label="Simulated example">
+            <option value="mixed">Mixed</option>
+            <option value="late">Late signal</option>
+            <option value="last">Too late</option>
+            <option value="sustained">Sustained</option>
+            <option value="brief">Brief dip</option>
+            <option value="neutral">Neutral</option>
+          </select>
+          <button type="button" id="camera" title="Video stays on this device" aria-pressed="false" aria-describedby="directions">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="13" height="14" rx="3"/><path d="m15 10 7-4v12l-7-4"/>
+            </svg>
+            <span id="camera-action">Start camera</span>
+          </button>
         </div>
       </div>
       <div class="lesson-grid">
+        <div class="script">
+          <ol id="script-lines" aria-label="Planned instruction">
+            <li><span class="words"></span><span class="reading-hz"></span></li>
+            <li><span class="words"></span><span class="reading-hz"></span></li>
+            <li><span class="words"></span><span class="reading-hz"></span></li>
+            <li><span class="words"></span><span class="reading-hz"></span></li>
+          </ol>
+          <div class="lesson-playback">
+            <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
+              <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
+                <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+              </svg>
+            </button>
+            <p id="lesson-status" role="status"></p>
+          </div>
+        </div>
         <div class="meter">
           <div class="reading">
             <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
@@ -125,27 +247,8 @@
             <p id="signal-state">Ready</p>
           </div>
         </div>
-        <div class="script">
-          <ol id="script-lines" aria-label="Planned instruction">
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-          </ol>
-          <div id="audition" role="group" aria-label="Compare sentence 3">
-            <span>Hear sentence 3</span>
-            <button type="button" id="sample-original">Original</button>
-            <button type="button" id="sample-selected">+2 semitones</button>
-          </div>
-        </div>
       </div>
-      <div class="trial-actions">
-        <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
-          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
-            <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
-          </svg>
-        </button>
-        <p id="lesson-status" role="status"></p>
+      <div class="settings">
         <div class="hold-control">
           <div class="hold-heading">
             <label for="hold-duration">Window length</label>
@@ -172,112 +275,14 @@
             <span aria-hidden="true">+6</span>
           </div>
         </div>
+        <div id="audition" role="group" aria-label="Compare sentence 3">
+          <span>Hear sentence 3</span>
+          <button type="button" id="sample-original">Original</button>
+          <button type="button" id="sample-selected">+2 semitones</button>
+        </div>
       </div>
+      <p id="directions">Video stays on this device. Switching tabs stops the camera.</p>
     </section>
-    <section id="result" aria-labelledby="label" data-key="happy" hidden>
-      <div class="image">
-        <img id="portrait" src="art/happy.png" width="448" height="448" alt="">
-      </div>
-      <div class="message">
-        <h2 id="label" aria-live="polite">Happy example</h2>
-        <p id="reply">Nice work! Ready for the next step?</p>
-        <div class="player">
-          <button type="button" id="listen" aria-label="Play reply">
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
-              <path id="play-sign" d="M5 3Q5 1.5 6.5 2.4L18 9.1Q19.5 10 18 10.9L6.5 17.6Q5 18.5 5 17Z"/>
-              <rect id="stop-sign" x="3" y="3" width="14" height="14" rx="2.6"/>
-            </svg>
-          </button>
-          <svg id="wave" viewBox="0 0 415 46" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <clipPath id="heard"><rect id="progress" width="0" height="46"/></clipPath>
-              <path id="bars" stroke-width="3.2" stroke-linecap="round"/>
-            </defs>
-            <use href="#bars" stroke="currentColor" opacity=".35"/>
-            <use href="#bars" stroke="currentColor" clip-path="url(#heard)"/>
-          </svg>
-          <span id="duration" aria-hidden="true"></span>
-        </div>
-        <p id="error" role="alert" hidden></p>
-      </div>
-    </section>
-    <section id="compare" aria-labelledby="topic" hidden>
-      <div class="compare-head">
-        <div class="summary">
-          <p><span id="source" aria-live="polite"></span></p>
-          <h2 id="topic" aria-live="polite"></h2>
-        </div>
-        <div class="pair-actions">
-          <button type="button" id="reset-pair" hidden>Reset</button>
-        </div>
-      </div>
-      <div class="versions">
-        <article class="version" id="before" aria-labelledby="before-title">
-          <div class="version-heading">
-            <h3 id="before-title">Original response</h3>
-            <button type="button" class="play-one" data-play="before" aria-label="Play original response">
-              <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
-            </button>
-          </div>
-          <p class="line"></p>
-          <dl class="delivery">
-            <div><dt>Intended tone</dt><dd class="tone"></dd></div>
-            <div><dt>Pitch</dt><dd class="pitch"></dd></div>
-            <div><dt>Pace</dt><dd class="pace"></dd></div>
-          </dl>
-        </article>
-        <div id="trigger-panel">
-          <button type="button" id="detect" aria-controls="after"></button>
-        </div>
-        <article class="version" hidden id="after" aria-labelledby="after-title">
-          <div class="version-heading">
-            <h3 id="after-title">Adapted response</h3>
-            <button type="button" class="play-one" data-play="after" aria-label="Play adapted response">
-              <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/></svg>
-            </button>
-          </div>
-          <p class="line"></p>
-          <dl class="delivery">
-            <div><dt>Intended tone</dt><dd class="tone"></dd></div>
-            <div><dt>Pitch</dt><dd class="pitch"></dd></div>
-            <div><dt>Pace</dt><dd class="pace"></dd></div>
-          </dl>
-        </article>
-      </div>
-      <p class="wording" hidden><strong>Wording</strong><span id="word-change"></span></p>
-      <p id="pair-error" role="alert" hidden></p>
-    </section>
-    <section id="pitch-test" aria-labelledby="pitch-topic" hidden>
-      <div class="compare-head">
-        <div class="summary">
-          <p>Confusion simulation<span id="ordinal"></span></p>
-          <h2 id="pitch-topic" aria-live="polite"></h2>
-        </div>
-        <div class="pair-actions"><button type="button" id="another">Next example</button></div>
-      </div>
-      <div class="versions">
-        <article class="version" id="sentence-one">
-          <h3>Sentence 1</h3>
-          <p class="line"></p>
-          <div class="frequency"><span>Original pitch</span><strong id="first-hz"></strong></div>
-        </article>
-        <article class="version" id="sentence-two">
-          <h3>Sentence 2</h3>
-          <p class="line"></p>
-          <div class="frequency"><span id="second-shift">Original pitch</span><strong id="second-hz"></strong></div>
-        </article>
-      </div>
-      <div class="trial-actions">
-        <button type="button" class="play-one" id="play-trial" aria-label="Play both sentences at normal pitch">
-          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
-            <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
-          </svg>
-        </button>
-        <button type="button" id="confusion-cue" title="Simulate a signal during sentence 1">Confusion detected</button>
-        <p id="pitch-status" role="status"></p>
-      </div>
-    </section>
-    <p id="empty" role="status" hidden>Pick a face to play a new reply.</p>
   </main>
 </body>
 </html>

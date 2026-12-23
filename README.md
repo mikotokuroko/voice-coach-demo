@@ -1,6 +1,8 @@
 # Voice coach
 
-[Open the valence preview](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Valence](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+
+**Emotions** opens on a silent Happy example. Choose a face to hear the matching response or open the Angry and Confusion comparisons. **Valence** has its own lesson, example selector and optional camera. Switching tabs stops playback and releases the camera. Use Left and Right arrows on the tabs to switch with the keyboard.
 
 ## Try the rolling window
 
@@ -8,7 +10,7 @@ Set **Window length** from 1.0 to 5.0 seconds in 0.1-second steps (default **3.0
 
 Use **Hear sentence 3** to compare **Original** with the selected pitch, without a camera. Both play “Find the blind spot in this replay.” The median voiced pitch is 189 Hz at 0, 213 Hz at +2 and 268 Hz at +6. The options illustrate different shifts. Audibility and perceived tone require listener testing.
 
-Select a pattern and press the large triangle to play **Mirrors and blind spots**. The underline follows the current sentence. **Queued** marks the next available sentence, and the Hz readout shows any applied change. The four sentences keep the same speaker, wording, start times and pauses.
+On **Valence**, choose a simulated pattern from **Example** and press the large triangle to play **Mirrors and blind spots**. The underline follows the current sentence. **Queued** marks the next available sentence, and the Hz readout shows any applied change. The four sentences keep the same speaker, wording, start times and pauses.
 
 | Synthetic preview | Input at three samples per second | Result at the defaults |
 | --- | --- | --- |
@@ -21,7 +23,7 @@ Select a pattern and press the large triangle to play **Mirrors and blind spots*
 
 These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. A replay starts with no evidence.
 
-**Start camera** preloads the model and all voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, **Valence preview**, a manual example, reset, Escape or leaving the tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
+**Start camera** preloads the model and all voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, switching to **Emotions**, pressing Escape or leaving the browser tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
 
 ## Experimental expression score
 

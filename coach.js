@@ -14,7 +14,8 @@ const choices = [...document.querySelectorAll('.pick')];
 const result = byID('result');
 const listen = byID('listen');
 const error = byID('error');
-const clear = byID('clear');
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const emotions = byID('emotions');
 let session = null;
 let selected = null;
 let current = null;
@@ -48,23 +49,30 @@ function stop(finished = false) {
   setVerb(finished ? 'Replay' : 'Play');
 }
 
-function select(key) {
-  if (session) endCamera(session);
+// Keep the last example on screen when returning to Emotions. Only an
+// explicit press on an example or play button can start its audio.
+function select(key, restore = false) {
+  if (session) endCamera(session, '', false);
   stop();
   lesson.hide();
-  byID('preview').setAttribute('aria-pressed', String(key === 'valence'));
-  byID('empty').textContent = 'Pick a face to play a new reply.';
+  const isValence = key === 'valence';
+  emotions.hidden = isValence;
+  for (const tab of tabs) {
+    const active = tab.getAttribute('aria-controls') === (isValence ? 'valence' : 'emotions');
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  }
+  if (isValence) {
+    lesson.show();
+    return;
+  }
+  if (restore && selected === key) return;
   selected = key;
   error.hidden = true;
   choices.forEach(button => button.setAttribute('aria-pressed', String(key === button.dataset.key)));
-  const comparing = key === 'confusion' || key === 'angry' || key === 'valence';
   if (key !== 'angry') comparison.hide();
   if (key !== 'confusion') pitchTrial.hide();
-  result.hidden = !key || comparing;
-  byID('empty').hidden = Boolean(key);
-  clear.disabled = !key;
-  if (!key) return;
-  if (key === 'valence') { lesson.show(); return; }
+  result.hidden = !examples[key];
   if (key === 'confusion') { pitchTrial.show(); return; }
   if (key === 'angry') { comparison.show(key); return; }
   byID('portrait').src = 'art/' + key + '.png';
@@ -108,26 +116,53 @@ function play() {
   audio.play().then(update).catch(failed);
 }
 
+function route() {
+  const name = location.hash.slice(1);
+  const key = name === 'valence' || choices.some(button => button.dataset.key === name)
+    ? name : 'happy';
+  select(key, true);
+}
+
+function activate(tab) {
+  if (tab.getAttribute('aria-selected') === 'true') return;
+  const key = tab.getAttribute('aria-controls') === 'valence' ? 'valence' : selected || 'happy';
+  history.pushState(null, '', '#' + (key === 'happy' ? 'emotions' : key));
+  select(key, true);
+}
+
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => activate(tab));
+  tab.addEventListener('keydown', event => {
+    let next;
+    switch (event.key) {
+      case 'ArrowRight': next = (index + 1) % tabs.length; break;
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    tabs[next].focus();
+    activate(tabs[next]);
+  });
+});
+
 choices.forEach(button => button.addEventListener('click', () => {
-  select(button.dataset.key);
-  if (examples[selected]) play();
+  const key = button.dataset.key;
+  history.replaceState(null, '', '#' + key);
+  select(key);
+  if (examples[key]) play();
 }));
 listen.addEventListener('click', () => current ? stop() : play());
-clear.addEventListener('click', () => select(null));
-byID('preview').addEventListener('click', () => select('valence'));
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  if (session) endCamera(session);
-  else stop();
-});
+
 function suspend() {
   if (session) endCamera(session);
   else stop();
 }
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') suspend();
+});
 window.addEventListener('pagehide', suspend);
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
-select(['confusion', 'angry'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'valence');
-window.addEventListener('hashchange', () => {
-  const key = location.hash.slice(1);
-  if (['valence', 'confusion', 'angry'].includes(key) && (selected !== key || session)) select(key);
-});
+window.addEventListener('hashchange', route);
+route();

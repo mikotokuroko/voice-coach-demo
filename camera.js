@@ -2,7 +2,6 @@
 
 const video = byID('live');
 const cameraButton = byID('camera');
-const hint = byID('directions').textContent;
 const waitText = {
   empty: 'No face detected',
   multiple: 'Multiple faces · reset',
@@ -26,7 +25,7 @@ function cameraAction(name, on) {
   cameraButton.setAttribute('aria-pressed', String(on));
 }
 
-function endCamera(s, reason = '') {
+function endCamera(s, reason = '', returnToPreview = true) {
   if (s !== session) return;
   session = null;
   s.receive = null;
@@ -38,8 +37,8 @@ function endCamera(s, reason = '') {
   video.srcObject = null;
   video.hidden = true;
   if (s.canvas) s.canvas.width = s.canvas.height = 0;
-  byID('directions').textContent = hint;
   cameraAction('Start camera', false);
+  if (!returnToPreview) return;
   // Losing the signal must not interrupt an instruction already in progress.
   if (reason && lesson.disconnected(reason)) return;
   select('valence');
@@ -121,13 +120,12 @@ async function beginCamera() {
   select('valence');
   const s = session = {};
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    return endCamera(s, 'Camera access requires HTTPS and a supported browser. The test buttons still work.');
+    return endCamera(s, 'Camera access requires HTTPS and a supported browser. You can still select an example.');
   }
   if (!window.Worker || !window.WebAssembly || !(window.AudioContext || window.webkitAudioContext)) {
-    return endCamera(s, 'This browser can’t run camera mode. You can still use the test buttons.');
+    return endCamera(s, 'This browser can’t run camera mode. You can still select an example.');
   }
   cameraAction('Cancel', true);
-  byID('directions').textContent = 'Video stays on your device. Choosing an example stops the camera.';
   lesson.setup('Loading camera tools…');
   s.watch = setTimeout(() => endCamera(s, setupError), 90000);
   try {

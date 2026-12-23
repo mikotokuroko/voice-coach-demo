@@ -9,7 +9,7 @@ const lesson = (() => {
   const status = el('lesson-status');
   const signal = el('signal-state');
   const lines = [...el('script-lines').children];
-  const patterns = [...el('signals').querySelectorAll('button')];
+  const patterns = el('signals');
   const samples = [...el('audition').querySelectorAll('button')];
   const duration = el('hold-duration');
   const pitch = el('pitch-change');
@@ -28,8 +28,8 @@ const lesson = (() => {
   // Median voiced F0 in the rendered files for sentences 2, 3 and 4.
   const hz = [[185,189,181], [197,201,193], [208,213,204], [219,225,216],
     [232,239,229], [246,254,242], [261,268,257]];
-  const hint = 'More than 50% negative time cues the next available sentence.';
-  let windowMs = cfg.windowMs, shift = 2, pattern = 'mixed';
+  const hint = 'Over 50% negative time cues the next sentence.';
+  let windowMs = cfg.windowMs, shift = 2;
   let camera = null, active = null, ctx = null, buffers = null, loading = null;
   [intro.first, intro.second, last.first, last.second].forEach((text, i) => {
     lines[i].querySelector('.words').textContent = text;
@@ -67,7 +67,7 @@ const lesson = (() => {
     play.classList.toggle('running', mode === 'lesson');
     play.title = mode === 'lesson' ? 'Stop instruction' : 'Play instruction';
     play.setAttribute('aria-label', play.title);
-    for (const button of patterns) button.disabled = locked;
+    patterns.disabled = locked;
     for (const button of samples) {
       const playing = mode === button.id;
       button.classList.toggle('running', playing);
@@ -103,6 +103,7 @@ const lesson = (() => {
       const queued = pending === i + 1;
       const original = i === 0 ? intro.firstHz : hz[0][i - 1];
       line.classList.toggle('queued', queued);
+      line.classList.toggle('cued', cued);
       line.classList.toggle('changed', cued && shift > 0);
       line.querySelector('.reading-hz').textContent = queued ? 'Queued' :
         cued && shift ? original + ' → ' + hz[shift][i - 1] + ' Hz' : original + ' Hz';
@@ -159,7 +160,6 @@ const lesson = (() => {
     if (job.failure) {
       camera = null;
       show();
-      el('preview').setAttribute('aria-pressed', 'true');
       status.textContent = job.failure;
       return;
     }
@@ -182,7 +182,7 @@ const lesson = (() => {
   function show() {
     panel.hidden = false;
     panel.dataset.mode = 'synthetic';
-    el('input-kind').textContent = 'Synthetic preview';
+    el('input-kind').textContent = 'Example';
     el('signals').hidden = el('audition').hidden = false;
     reset();
   }
@@ -192,7 +192,6 @@ const lesson = (() => {
     panel.dataset.mode = 'camera';
     el('input-kind').textContent = 'Live camera';
     el('signals').hidden = el('audition').hidden = true;
-    el('preview').setAttribute('aria-pressed', 'false');
     status.textContent = text;
     meter(null, 'Camera setup');
   }
@@ -302,7 +301,7 @@ const lesson = (() => {
         const tick = Math.floor(elapsed * cfg.fps / 1000);
         if (tick !== job.tick) {
           job.tick = tick;
-          observe(job, Valence.example(pattern, tick), tick * 1000 / cfg.fps);
+          observe(job, Valence.example(job.pattern, tick), tick * 1000 / cfg.fps);
         }
       }
       const state = job.trial.read(now(job));
@@ -317,7 +316,7 @@ const lesson = (() => {
     if (active || panel.hidden || (sample && camera)) return;
     reset();
     const job = active = {
-      sample, trial: Valence.createTrial(locks, { ...cfg, windowMs }),
+      sample, pattern: patterns.value, trial: Valence.createTrial(locks, { ...cfg, windowMs }),
       nodes: [], next: 2, delivered: [], part: -1
     };
     panel.dataset.phase = 'loading';
@@ -375,13 +374,8 @@ const lesson = (() => {
       if (!same) start(button.id);
     });
   }
-  for (const button of patterns) {
-    button.addEventListener('click', () => {
-      if (active || camera) return;
-      pattern = button.dataset.pattern;
-      patterns.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      reset();
-    });
-  }
+  patterns.addEventListener('change', () => {
+    if (!active && !camera) reset();
+  });
   return { show, hide, stop, prepare, setup, connect, disconnected };
 })();
