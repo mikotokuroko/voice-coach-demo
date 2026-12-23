@@ -28,7 +28,7 @@ const lesson = (() => {
   // Median voiced F0 in the rendered files for sentences 2, 3 and 4.
   const hz = [[185,189,181], [197,201,193], [208,213,204], [219,225,216],
     [232,239,229], [246,254,242], [261,268,257]];
-  const hint = 'Over 50% negative time cues the next sentence.';
+  const hint = 'Watching the signal. The current sentence stays unchanged.';
   let windowMs = cfg.windowMs, shift = 2;
   let camera = null, active = null, ctx = null, buffers = null, loading = null;
   [intro.first, intro.second, last.first, last.second].forEach((text, i) => {
@@ -46,6 +46,8 @@ const lesson = (() => {
     pitch.setAttribute('aria-valuetext', units(shift).replace('+', 'plus '));
     el('pitch-value').value = units(shift);
     samples[1].textContent = units(shift);
+    el('guide-window').textContent = windowMs / 1000 + (windowMs === 1000 ? ' second' : ' seconds');
+    el('guide-pitch').textContent = shift ? units(shift) : 'same pitch';
   }
 
   for (const input of [duration, pitch]) {
@@ -76,12 +78,44 @@ const lesson = (() => {
     }
   }
 
+  // Forecast only the selected synthetic example. Never prime the live
+  // gate or use this preview to select any of the scheduled audio.
+  function previewHint() {
+    if (camera) return 'Play again to use the camera.';
+    const gate = Valence.createGate({ ...cfg, windowMs });
+    for (let tick = 0; tick * 1000 / cfg.fps < locks.at(-1); tick++) {
+      const t = tick * 1000 / cfg.fps;
+      if (!gate.observe(Valence.example(patterns.value, tick), t, t).majority) continue;
+      const next = locks.findIndex(lock => lock > t) + 2;
+      return shift ? 'Play to hear the pitch rise on sentence ' + next + '.'
+        : 'Watch for the cue on sentence ' + next + '. Pitch stays unchanged.';
+    }
+    return patterns.value === 'last' ? 'Play to see a cue arrive too late to change the pitch.'
+      : 'Play to hear all four sentences at their original pitch.';
+  }
+
+  function drawTrace(intervals) {
+    const trace = el('signal-trace');
+    const blocks = [];
+    for (const interval of intervals) {
+      const block = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      block.setAttribute('x', 300 * interval.offset / windowMs);
+      block.setAttribute('width', 300 * interval.length / windowMs);
+      block.setAttribute('height', 22);
+      block.setAttribute('rx', 3);
+      if (interval.negative) block.classList.add('negative');
+      blocks.push(block);
+    }
+    trace.replaceChildren(...blocks);
+  }
+
   function meter(state, message) {
     const value = state?.value;
     el('valence-score').textContent = value == null ? '—' :
       (Math.abs(value) < .005 ? '0.00' : value.toFixed(2).replace('-', '−'));
     const ms = state?.negativeMs ?? 0;
     el('run-bar').value = ms;
+    drawTrace(state?.intervals || []);
     el('run-time').textContent = (ms / 1000).toFixed(1) + ' / ' + seconds() + ' s';
     panel.dataset.eligible = String(!!state?.majority);
     if (message) signal.textContent = message;
@@ -137,7 +171,7 @@ const lesson = (() => {
     panel.dataset.speaking = '';
     meter(null, 'Ready');
     transcript();
-    status.textContent = hint;
+    status.textContent = previewHint();
     controls();
   }
 

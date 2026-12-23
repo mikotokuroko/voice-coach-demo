@@ -118,8 +118,8 @@ function play() {
 
 function route() {
   const name = location.hash.slice(1);
-  const key = name === 'valence' || choices.some(button => button.dataset.key === name)
-    ? name : 'happy';
+  const key = name === 'emotions' ? 'happy'
+    : choices.some(button => button.dataset.key === name) ? name : 'valence';
   select(key, true);
 }
 

@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#15171a">
-  <meta name="description" content="Hear a response for each emotion or try the experimental valence demo with simulated input or an optional on-device camera.">
+  <meta name="description" content="See how a rolling window of facial expression signals changes the pitch of the next sentence. Try a simulated example or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
-  <script src="valence.js?v=9" defer></script>
-  <script src="lesson.js?v=10" defer></script>
-  <script src="coach.js?v=10" defer></script>
+  <script src="valence.js?v=11" defer></script>
+  <script src="lesson.js?v=11" defer></script>
+  <script src="coach.js?v=11" defer></script>
   <script src="camera.js?v=10" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
@@ -25,13 +25,13 @@
         <h1>Voice coach</h1>
       </div>
       <div class="tabs" role="tablist" aria-label="Voice coach demos">
-        <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="true">Emotions</button>
-        <button type="button" id="valence-tab" role="tab" aria-controls="valence" aria-selected="false" tabindex="-1">Valence</button>
+        <button type="button" id="valence-tab" role="tab" aria-controls="valence" aria-selected="true">Valence</button>
+        <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="false" tabindex="-1">Emotions</button>
       </div>
     </header>
     <noscript>Enable JavaScript to play the examples.</noscript>
 
-    <section id="emotions" role="tabpanel" aria-labelledby="emotions-tab">
+    <section id="emotions" role="tabpanel" aria-labelledby="emotions-tab" hidden>
       <div class="choices" role="group" aria-label="Choose an emotion">
         <button type="button" class="pick" data-key="happy" aria-pressed="false">
           <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -196,8 +196,49 @@
     </section>
 
     <section id="valence" role="tabpanel" aria-labelledby="valence-tab" hidden>
+      <details class="guide" open>
+        <summary><h2 id="lesson-title">How facial signals change the coach’s pitch</h2></summary>
+        <div class="steps">
+          <section class="window-example" aria-label="Illustration of a rolling window">
+            <p class="sr-only">The outline moves across the same signal. Each block shows an equal stretch of time. Only negative time inside the outline counts.</p>
+            <div class="guide-heading">
+              <h3><span class="step">1</span> Look back <span id="guide-window">3 seconds</span></h3>
+              <div class="key" aria-hidden="true"><span>Negative</span><span>Other</span></div>
+            </div>
+            <div class="guide-row">
+              <span>Earlier</span>
+              <div class="track earlier" aria-hidden="true">
+                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i></i>
+              </div>
+              <span class="result-no">50% <span class="sr-only">negative</span> · No cue</span>
+            </div>
+            <div class="guide-row">
+              <span>Later</span>
+              <div class="track later" aria-hidden="true">
+                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i></i>
+              </div>
+              <span class="result-yes">67% <span class="sr-only">negative</span> · Cue</span>
+            </div>
+          </section>
+          <section class="boundary-example" aria-label="Effect of a pitch cue">
+            <h3><span class="step">2</span> If more than half is negative, send a cue</h3>
+            <div class="sequence">
+              <div class="speaking"><strong>Current sentence</strong><span>Finishes unchanged</span></div>
+              <svg viewBox="0 0 32 16" fill="none" aria-hidden="true"><path d="M1 8h28m-7-6 7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="following"><strong>Next available sentence</strong><span>Same words · <span id="guide-pitch">+2 semitones</span></span></div>
+            </div>
+          </section>
+        </div>
+      </details>
       <div class="lesson-head">
-        <h2 id="lesson-title">Mirrors and blind spots</h2>
+        <div class="lesson-playback">
+          <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
+            <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
+              <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+            </svg>
+          </button>
+          <p id="lesson-status" role="status"></p>
+        </div>
         <div class="input-tools">
           <label id="input-kind" for="signals">Example</label>
           <select id="signals" autocomplete="off" aria-label="Simulated example">
@@ -218,20 +259,12 @@
       </div>
       <div class="lesson-grid">
         <div class="script">
-          <ol id="script-lines" aria-label="Planned instruction">
+          <ol id="script-lines" aria-label="Mirrors and blind spots">
             <li><span class="words"></span><span class="reading-hz"></span></li>
             <li><span class="words"></span><span class="reading-hz"></span></li>
             <li><span class="words"></span><span class="reading-hz"></span></li>
             <li><span class="words"></span><span class="reading-hz"></span></li>
           </ol>
-          <div class="lesson-playback">
-            <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
-              <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
-                <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
-              </svg>
-            </button>
-            <p id="lesson-status" role="status"></p>
-          </div>
         </div>
         <div class="meter">
           <div class="reading">
@@ -243,7 +276,8 @@
           </div>
           <div class="streak">
             <div><span>Negative time</span><span id="run-time">0.0 / 3.0 s</span></div>
-            <progress id="run-bar" aria-label="Negative time in the rolling window" value="0" max="3000"></progress>
+            <svg id="signal-trace" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <progress class="sr-only" id="run-bar" aria-label="Negative time in the rolling window" value="0" max="3000"></progress>
             <p id="signal-state">Ready</p>
           </div>
         </div>

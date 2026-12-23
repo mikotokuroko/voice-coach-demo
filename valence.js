@@ -33,7 +33,7 @@ const Valence = (() => {
     const windowMs = cfg.windowMs;
     const tolerance = 1e-6; // ms, for fractional sample times at 3 Hz
     const empty = { value: null, negative: false, observedMs: 0, negativeMs: 0,
-      full: false, share: null, majority: false };
+      full: false, share: null, majority: false, intervals: [] };
     let state = empty;
 
     function reset() {
@@ -61,15 +61,21 @@ const Valence = (() => {
       samples.push({ at: captured, negative: current.negative });
       const left = captured - windowMs;
       while (samples.length > 1 && samples[1].at <= left) samples.shift();
+      // The timeline uses these exact closed intervals. Times are relative
+      // to the start of the window, so an unobserved portion stays blank.
+      const intervals = [];
       let negativeMs = 0;
       for (let i = 1; i < samples.length; i++) {
         const prev = samples[i - 1];
-        if (prev.negative) negativeMs += samples[i].at - Math.max(left, prev.at);
+        const start = Math.max(left, prev.at);
+        const length = samples[i].at - start;
+        if (prev.negative) negativeMs += length;
+        intervals.push({ offset: start - left, length, negative: prev.negative });
       }
       const observedMs = Math.min(windowMs, captured - samples[0].at);
       const full = observedMs >= windowMs - tolerance;
       const majority = full && negativeMs > windowMs / 2 + tolerance;
-      state = { ...current, observedMs, negativeMs, full, majority,
+      state = { ...current, observedMs, negativeMs, full, majority, intervals,
         share: full ? Math.min(1, negativeMs / windowMs) : null };
       return state;
     }

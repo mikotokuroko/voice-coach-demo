@@ -50,6 +50,36 @@ function fill(target, from, through, vector = mixed) {
   return state;
 }
 
+test('signal strip uses the same partial and clipped intervals as the gate', () => {
+  const gate = createGate({ ...settings, windowMs: 1000 });
+  assert.deepEqual(gate.observe(mixed, 0, 5).intervals, []);
+  const partial = gate.observe(neutral, 675, 685);
+  assert.deepEqual(partial.intervals, [{ offset: 325, length: 675, negative: true }]);
+  const full = gate.observe(mixed, 1220, 1225);
+  assert.deepEqual(full.intervals, [
+    { offset: 0, length: 455, negative: true },
+    { offset: 455, length: 545, negative: false }
+  ]);
+  assert.equal(full.negativeMs, full.intervals[0].length);
+  assert.deepEqual(gate.observe(null, 1300, 1300).intervals, []);
+  gate.observe(neutral, 1550, 1550);
+  gate.observe(mixed, 1900, 1900);
+  assert.deepEqual(gate.read(2651).intervals, []);
+});
+
+test('signal strip reproduces the two windows in the illustrated example', () => {
+  const gate = createGate();
+  const states = [0, 0, 1, 1, 0, 1, 1, 0, 0].map((negative, i) =>
+    gate.observe(negative ? mixed : neutral, i * 500, i * 500));
+  for (const [i, count] of [[6, 3], [8, 4]]) {
+    const state = states[i];
+    assert.equal(state.intervals.length, 6);
+    assert.equal(state.intervals.filter(block => block.negative).length, count);
+    assert.equal(state.share, count / 6);
+    assert.equal(state.majority, count > 3);
+  }
+});
+
 test('a complete observed window is required, never a count of frames or a timer', () => {
   assert.equal(settings.windowMs, 3000);
   const gate = createGate();

@@ -189,8 +189,91 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #lesson-status, #pitch-status { color: #cdd1d6; line-height: 1.4; font-size: 1.04rem; margin-left: 5px; }
 
 /* Valence keeps the script and its one live reading together. */
-.lesson-head { justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-#lesson-title { font-size: clamp(1.6rem, 2.65vw, 2.07rem); margin: 0; }
+/* The static pair illustrates one signal at two points in time. The colored
+   strip by the transcript below always comes from the active trial. */
+#valence {
+  --negative: #ff9384;
+  --other: #75869d;
+  --guide-gap: clamp(16px, 2.5vh, 25px);
+  padding-top: var(--guide-gap);
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.guide summary {
+  display: flex; align-items: center; gap: 18px;
+  width: fit-content; max-width: 100%; padding-right: 6px; cursor: pointer; list-style: none;
+}
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary:focus-visible { outline: 3px solid white; outline-offset: 5px; }
+.guide summary::after {
+  content: ""; flex-shrink: 0; width: 10px; height: 10px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: translateY(-3px) rotate(45deg);
+}
+.guide[open] summary::after { transform: translateY(2px) rotate(225deg); }
+#lesson-title { font-size: clamp(1.5rem, 2.5vw, 2rem); margin: 0; }
+.steps {
+  display: grid; grid-template-columns: 1.1fr 1fr;
+  gap: 3%; padding-block: var(--guide-gap); border-bottom: 1px solid var(--line);
+}
+.steps > section { display: grid; align-items: center; min-width: 0; row-gap: 15px; }
+.steps h3 { font-size: clamp(1rem, 1.46vw, 1.16rem); font-weight: 560; letter-spacing: -.012em; }
+.step { font-variant-numeric: tabular-nums; color: var(--event); margin-right: 5px; }
+.guide-heading, .key, .key span { display: flex; align-items: center; }
+.guide-heading { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.key { gap: 14px; color: #c9cfd7; font-size: .92rem; }
+.key span { gap: 6px; }
+.key span::before {
+  content: ""; height: 12px; width: 12px; background: var(--other); border-radius: 3px;
+}
+.key span:first-child::before, .track i.negative { background: var(--negative); }
+.guide-row {
+  display: grid; grid-template-columns: 56px minmax(0,1fr) 115px;
+  align-items: center; gap: 14px; color: #d2d7df; font-size: 1rem; font-variant-numeric: tabular-nums;
+}
+.track {
+  --gap: 4px;
+  display: grid; grid-template-columns: repeat(9, 1fr); gap: var(--gap);
+  height: 21px; position: relative; margin-inline: 4px;
+}
+.track i { background: var(--other); border-radius: 4px; }
+.earlier i:nth-child(n+7), .later i:nth-child(-n+2), .later i:last-child { opacity: .3; }
+.track::after {
+  position: absolute; content: ""; grid-column: 1 / span 6; inset: -4px;
+  border-radius: 7px; border: 2px solid var(--event);
+}
+.later::after { grid-column: 3 / span 6; }
+.result-yes { color: var(--event); font-weight: 630; }
+.boundary-example {
+  padding-left: 6%; border-left: 1px solid var(--line);
+  grid-template-rows: auto 1fr;
+}
+.sequence {
+  display: grid; grid-template-columns: 1fr 28px 1.28fr; gap: 10px;
+  align-items: stretch; text-align: center;
+}
+.sequence svg { width: 100%; color: var(--event); align-self: center; }
+.sequence > div {
+  display: grid; align-content: center; gap: 5px;
+  padding: 12px 8px; border-radius: 12px; background: #262e3b;
+}
+.sequence strong { font-weight: 620; font-size: clamp(.98rem, 1.4vw, 1.08rem); }
+.sequence > div > span { font-size: .95rem; color: #cbd4e1; }
+.sequence .following { background: #1e3b38; }
+.sequence .following > span { color: var(--event); }
+.lesson-head {
+  justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: var(--guide-gap);
+}
+.lesson-playback { flex: 1 1 310px; gap: 10px; min-width: 0; }
+#valence[data-phase=ready] #lesson-status { color: #f1f3f5; font-weight: 550; }
+#signal-trace {
+  width: 100%; height: 19px; display: block; border-radius: 5px;
+  margin: 9px 0; background: #171a20;
+}
+#signal-trace rect { fill: var(--other); stroke: #171a20; stroke-width: 2; }
+#signal-trace rect.negative { fill: var(--negative); }
 .input-tools { gap: 12px; }
 #input-kind { color: var(--muted); font-size: 1rem; }
 #signals, #camera {
@@ -204,7 +287,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #directions { margin: 20px 0 0; font-size: .96rem; color: var(--muted); }
 #valence[data-mode=synthetic] #directions { display: none; }
 .lesson-grid {
-  display: grid; grid-template-columns: minmax(0, 1fr) 31%; margin-top: 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 31%; margin-top: var(--guide-gap);
   background: var(--surface); border-radius: 22px; overflow: hidden;
 }
 .script, .meter {
@@ -212,7 +295,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   min-width: 0; gap: 24px; padding: clamp(22px, 2.6vw, 34px);
 }
 .meter {
-  justify-content: space-around; font-variant-numeric: tabular-nums;
+  justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums;
   background: #282c31;
 }
 .reading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -227,16 +310,9 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #valence-score { display: block; font-size: 3rem; letter-spacing: -.04em; margin-top: 3px; }
 #valence[data-mode=camera] #valence-score { font-size: 2.44rem; }
 #run-time { color: #f5f7fa; font-weight: 600; }
-#run-bar {
-  width: 100%; height: 8px; border-radius: 8px; display: block;
-  margin: 13px 0; background: #494f56; appearance: none; border: 0;
-}
-#run-bar::-webkit-progress-bar { background: #494f56; border-radius: 8px; }
-#run-bar::-webkit-progress-value { background: var(--event); border-radius: 8px; }
-#run-bar::-moz-progress-bar { background: var(--event); border-radius: 8px; }
 #signal-state { color: #e3e7ec; font-weight: 550; line-height: 1.35; }
 #valence[data-eligible=true] #signal-state { color: var(--event); }
-#script-lines { padding: 0; margin: 0; list-style: none; display: grid; gap: 18px; counter-reset: sentence; }
+#script-lines { flex: 1; align-content: space-between; padding: 0; margin: 0; list-style: none; display: grid; gap: 18px; counter-reset: sentence; }
 #script-lines li {
   display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 14px;
   align-items: baseline; counter-increment: sentence; line-height: 1.35;
@@ -250,13 +326,12 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #script-lines :is(.queued, .cued) .reading-hz,
 #valence[data-phase=sample] .spoken .reading-hz { display: block; }
 #script-lines :is(.queued, .changed) :is(.reading-hz, .words) { color: var(--event); font-weight: 580; }
-.lesson-playback { gap: 12px; border-top: 1px solid #42464c; padding-top: 20px; }
 #play-lesson {
   background: var(--event); color: #102923; flex: 0 0 50px; height: 50px;
 }
 #play-lesson:hover { filter: brightness(1.08); }
 #play-lesson.running { color: #1b2024; background: #d3d8e7; }
-.settings { margin-top: var(--space); display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 4%; }
+.settings { margin-top: var(--guide-gap); display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 4%; }
 #valence[data-mode=camera] .settings { grid-template-columns: 1fr 1fr; }
 .hold-control { min-width: 0; font-variant-numeric: tabular-nums; }
 .hold-heading, .hold-scale, #audition { display: flex; gap: 9px; align-items: center; }
@@ -292,6 +367,9 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   #audition > span { grid-column: 1 / -1; }
   #audition button { padding: 0 10px; }
   .script, .meter { padding: 22px; }
+  .guide-row { gap: 12px; grid-template-columns: 53px minmax(0, 1fr) 108px; font-size: .95rem; }
+  .sequence { gap: 6px; grid-template-columns: 1fr 22px 1.33fr; }
+  .sequence > div > span { font-size: .9rem; }
   #script-lines li { gap: 9px; }
 }
 @media (max-height: 740px) {
@@ -303,8 +381,9 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .version, #pitch-test .version { gap: 13px; padding-block: 18px; }
   .trial-actions, .wording { margin-top: 14px; }
   .line { min-height: auto; }
-  .script, .meter { padding-block: 25px; gap: 22px; }
-  .lesson-playback { padding-top: 15px; }
+  .script, .meter { padding-block: 20px; gap: 14px; }
+  #valence { --guide-gap: 15px; }
+  .steps > section { row-gap: 13px; }
   #script-lines { gap: 17px; }
 }
 @media (max-height: 640px) {
@@ -316,9 +395,18 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .line { font-size: 1.2rem; }
   .wording { font-size: .96rem; }
   .script, .meter { padding-block: 16px; gap: 14px; }
-  .lesson-playback { padding-top: 12px; }
+  #valence { --guide-gap: 12px; }
+  .track { height: 17px; }
+  .steps > section { row-gap: 11px; }
+  #valence .meter { gap: 10px; }
+  #valence .reading #live { max-height: 70px; }
+  #valence-score { font-size: 2.4rem; }
+  #valence .script, #valence .meter { padding-block: 13px; }
+  #valence .lesson-grid { margin-top: 12px; }
+  #valence .hold-scale { margin-top: 4px; }
+  #audition { gap: 5px 10px; }
   #script-lines { gap: 12px; }
-  #directions { margin-top: 10px; }
+  #directions { margin-top: 7px; }
 }
 @media (max-width: 975px) {
   .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -329,6 +417,20 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   #audition > span { flex-basis: auto; margin-right: 10px; }
   .lesson-grid { grid-template-columns: minmax(0, 1fr) 30%; }
   .delivery { grid-template-columns: 1.4fr 1fr 1fr; }
+  .key { gap: 8px; font-size: .88rem; }
+  .steps { gap: 2%; }
+  .boundary-example { padding-left: 4%; }
+  .guide-row { gap: 8px; grid-template-columns: 52px minmax(0, 1fr) 104px; }
+  .track { --gap: 3px; }
+}
+@media (min-width: 780px) and (max-width: 975px) {
+  .settings { grid-template-columns: 1fr 1fr auto; column-gap: 16px; }
+  #audition { grid-column: auto; display: grid; grid-template-columns: auto auto; }
+  #audition > span { grid-column: 1 / -1; }
+  .hold-heading label, #audition > span { font-size: 1rem; }
+  #valence[data-mode=synthetic] :is(#hold-lock, #pitch-lock) {
+    position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+  }
 }
 @media (min-width: 780px) and (max-width: 870px) {
   .version { padding-inline: 16px; }
@@ -338,9 +440,14 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   #signals { min-width: 126px; }
   .lesson-grid { grid-template-columns: minmax(0, 1fr) 32%; }
   .script, .meter { padding-inline: 16px; }
-  #valence[data-mode=camera] .reading { flex-wrap: wrap; }
+  #live { width: 39%; }
+  .sequence > div { padding-inline: 5px; }
+  .steps h3 { line-height: 1.25; }
+  .sequence > div > span { text-wrap: balance; }
 }
 @media (max-width: 779px) {
+  .steps { grid-template-columns: 1fr; gap: 22px; }
+  .boundary-example { border: none; padding: 0; }
   .tabs { gap: 8px; }
   .lesson-grid, .versions { grid-template-columns: minmax(0, 1fr); }
   .meter { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 26px; }

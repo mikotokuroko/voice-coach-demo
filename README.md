@@ -1,10 +1,12 @@
 # Voice coach
 
-[Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Valence](https://mikotokuroko.github.io/voice-coach-demo/#valence) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Valence](https://mikotokuroko.github.io/voice-coach-demo/) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
-**Emotions** opens on a silent Happy example. Choose a face to hear the matching response or open the Angry and Confusion comparisons. **Valence** has its own lesson, example selector and optional camera. Switching tabs stops playback and releases the camera. Use Left and Right arrows on the tabs to switch with the keyboard.
+**Valence** opens by default. Press play to try the simulated Mixed example without a camera. At the default settings, listen for sentence 3. Selecting **Emotions** opens a separate set of manual examples, including the Angry and Confusion comparisons. Switching tabs stops playback and releases the camera. Use Left and Right arrows on the tabs to switch with the keyboard.
 
 ## Try the rolling window
+
+The expandable diagram shows two views of one illustrative signal. Each colored block represents the same duration. The mint outline covers six blocks at a time. Three negative blocks out of six (50%) leave pitch alone. Sliding the window forward brings four out of six (67%) into view, enough for a cue. The current sentence finishes unchanged and only the next available sentence can change pitch. Both the window label and the pitch example follow the controls.
 
 Set **Window length** from 1.0 to 5.0 seconds in 0.1-second steps (default **3.0 s**). Set **Pitch change** from 0 to +6 semitones in steps of one (default **+2**). Zero is an original-pitch control. Drag either slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both settings apply to the preview and the camera. They lock during setup and playback. A change clears earlier evidence. Switching modes keeps the settings until you reload.
 
@@ -21,7 +23,7 @@ On **Valence**, choose a simulated pattern from **Example** and press the large 
 | Brief dip | A single negative reading lasting about 0.33 seconds | Original pitch throughout |
 | Neutral | Nonqualifying throughout | Original pitch throughout |
 
-These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. A replay starts with no evidence.
+These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. Its live strip uses the actual time between valid captures. Coral means qualifying negative time, slate means other valid time and the unfilled background means no observation. Incomplete windows cannot trigger a cue. A replay starts with no evidence.
 
 **Start camera** preloads the model and all voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, switching to **Emotions**, pressing Escape or leaving the browser tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
 
