@@ -6,6 +6,9 @@ const lesson = (() => {
   const el = id => document.getElementById(id);
   const panel = el('valence');
   const play = el('play-lesson');
+  const slider = el('seek-time');
+  const clock = el('play-clock');
+  const resetButton = el('stop-lesson');
   const status = el('lesson-status');
   const signal = el('signal-state');
   const lines = [...el('script-lines').children];
@@ -33,9 +36,10 @@ const lesson = (() => {
   // Median voiced F0 in the rendered files for sentences 2, 3 and 4.
   const hz = [[185,189,181], [197,201,193], [208,213,204], [219,225,216],
     [232,239,229], [246,254,242], [261,268,257]];
-  const hint = 'Watching the signal. The current sentence stays unchanged.';
+  slider.max = timing.duration;
+  const hint = 'Drag the timeline to pause and inspect a window.';
   let windowMs = cfg.windowMs, shift = 2;
-  let camera = null, active = null, ctx = null, buffers = null, loading = null;
+  let camera = null, active = null, finished = null, ctx = null, buffers = null, loading = null;
   [intro.first, intro.second, last.first, last.second].forEach((text, i) => {
     lines[i].querySelector('.words').textContent = text;
   });
@@ -69,15 +73,21 @@ const lesson = (() => {
     const locked = !!mode;
     duration.disabled = pitch.disabled = locked;
     el('hold-lock').hidden = el('pitch-lock').hidden = !locked;
-    play.disabled = locked && mode !== 'lesson';
+    const transport = mode === 'lesson' || mode === 'paused';
+    play.disabled = locked && !transport;
     play.classList.toggle('running', mode === 'lesson');
-    play.title = mode === 'lesson' ? 'Stop instruction' : 'Play instruction';
+    play.title = mode === 'lesson' ? 'Pause instruction' :
+      mode === 'paused' ? 'Resume instruction' : 'Play instruction';
+    resetButton.hidden = !transport && mode !== 'loading';
+    clock.hidden = !transport;
+    slider.disabled = mode === 'loading';
+    for (const jump of panel.querySelectorAll('.jump')) jump.disabled = locked;
     play.setAttribute('aria-label', play.title);
     patterns.disabled = locked;
     for (const button of samples) {
       const playing = mode === button.id;
       button.classList.toggle('running', playing);
-      button.disabled = mode === 'lesson' || mode === 'setup';
+      button.disabled = transport || mode === 'setup' || mode === 'loading';
       button.setAttribute('aria-label', (playing ? 'Stop' : 'Play') + ' sentence 3, ' + button.textContent);
     }
   }
@@ -93,7 +103,7 @@ const lesson = (() => {
       if (!gate.observe(Valence.example(patterns.value, tick), t, t).majority) continue;
       const next = locks.findIndex(lock => lock > t) + 2;
       if (patterns.value === 'crossing' && windowMs === cfg.windowMs && shift) {
-        return 'Press play. Watch 50% rise to 67%, then listen to sentence ' + next + '.';
+        return 'Press play or click a time to inspect the change on sentence ' + next + '.';
       }
       return shift ? 'Play to hear the pitch rise on sentence ' + next + '.'
         : 'Watch for the cue on sentence ' + next + '. Pitch stays unchanged.';
@@ -155,12 +165,20 @@ const lesson = (() => {
     if (state.pending) return 'Sentence ' + state.pending + ' queued · ' + units(shift);
     if (state.outcome === 'no-next') return 'No sentence left. This cue ends here.';
     if (state.outcome === 'expired') return 'Cue expired. Original pitch retained.';
-    if (state.outcome === 'cancelled') return 'Signal lost. Pending change cancelled.';
-    return summary || (job.complete ? 'All sentences stayed at their original pitch.' : hint);
+    if (state.outcome === 'cancelled') return 'Signal reset. Pending change cancelled.';
+    return summary || (job.complete ? 'All sentences stayed at their original pitch.' :
+      camera ? 'Watching the live signal.' : hint);
   }
 
   function display(job, state, message, captured, positionMs = position(job)) {
     if (job.failure) return;
+    if (camera) {
+      // While this lesson is on screen, keep only its displayed intervals
+      // and cue decisions for review. Discard the score and all frame data.
+      const { value, negative, ...visible } = state;
+      job.history.push({ at: positionMs, captured, message, delivered: [...job.delivered],
+        state: { ...visible, value: value === null ? null : undefined } });
+    }
     WindowView.reading(state, captured, positionMs);
     meter(state, message);
     if (job.pending !== state.pending || job.outcome !== state.outcome || job.complete) {
@@ -173,6 +191,8 @@ const lesson = (() => {
   }
 
   function reset() {
+    finished = null;
+    panel.classList.toggle('shortcuts', !camera && patterns.value === 'crossing' && windowMs === 3000);
     WindowView.reset(shift ? units(shift) : 'same pitch');
     panel.dataset.phase = 'ready';
     panel.dataset.speaking = '';
@@ -182,20 +202,27 @@ const lesson = (() => {
     controls();
   }
 
-  function stop(complete = false) {
-    const job = active;
-    if (!job) return;
-    active = null;
+  function silence(job) {
     cancelAnimationFrame(job.frame);
     clearTimeout(job.timer);
     job.unsubscribe?.();
-    job.trial?.cancel();
-    loading?.abort();
+    job.unsubscribe = null;
     for (const node of job.nodes) {
       node.onended = null;
       try { node.stop(); } catch { /* already ended */ }
       node.disconnect();
     }
+    job.nodes.length = 0;
+    job.original = null;
+  }
+
+  function stop(complete = false) {
+    const job = active;
+    if (!job) return;
+    active = null;
+    silence(job);
+    job.trial?.cancel();
+    loading?.abort();
     for (const line of lines) line.classList.remove('spoken');
     panel.dataset.speaking = '';
     if (job.failure) {
@@ -208,12 +235,17 @@ const lesson = (() => {
     controls();
     panel.dataset.phase = 'done';
     job.complete = true;
+    finished = job;
+    job.limit = timing.duration;
+    setTime(timing.duration);
     WindowView.finish();
-    status.textContent = describe(job, { outcome: job.outcome });
+    const outcome = job.replaying ? job.history.at(-1)?.state.outcome : job.outcome;
+    status.textContent = describe(job, { outcome });
   }
 
   function hide() {
     stop();
+    finished = null;
     WindowView.reset(shift ? units(shift) : 'same pitch');
     loading?.abort();
     loading = buffers = camera = null;
@@ -232,6 +264,7 @@ const lesson = (() => {
 
   function setup(text) {
     reset();
+    panel.classList.remove('shortcuts');
     controls('setup');
     panel.dataset.mode = 'camera';
     el('input-kind').textContent = 'Live camera';
@@ -276,23 +309,29 @@ const lesson = (() => {
   // Every take is rendered offline at the same sample rate and duration.
   // Raised files start at sentence 2. Offsets preserve every original onset.
   function schedule(job, i, semitones, when) {
+    // A seek can land inside a word or inside a silent gap. Cut the
+    // elapsed samples from the chosen file without moving later starts.
+    const cut = job.sample ? 0 : Math.max(0, job.from / 1000 - starts[i] / rate);
+    if (cut >= lengths[i] - 1e-8) return null;
     const node = ctx.createBufferSource();
     node.buffer = buffers[semitones ? semitones + 1 : i < 2 ? 0 : 1];
     const offset = starts[i] - (semitones ? starts[1] : i < 2 ? 0 : follow);
     node.connect(ctx.destination);
     job.nodes.push(node);
-    if (i === 3 || job.sample) node.onended = () => { if (active === job) stop(true); };
-    node.start(when, offset / rate, lengths[i]);
+    if (i === 3 || job.sample) node.onended = () => {
+      if (active === job && !job.paused && job.nodes.includes(node)) stop(true);
+    };
+    node.start(when + cut, offset / rate + cut, lengths[i] - cut);
     return node;
   }
 
-  const position = job => (ctx.currentTime - job.start) * 1000;
+  const position = job => Math.max(job.from, (ctx.currentTime - job.start) * 1000);
   const now = job => camera ? performance.now() : position(job);
 
   // Resolve each choice once at the start of the preceding silent gap.
   // A delayed callback cannot edit a sentence that has already started.
   function commitDue(job) {
-    if (active !== job || job.failure) return;
+    if (active !== job || job.failure || job.paused) return;
     clearTimeout(job.timer);
     while (job.next <= 4 && position(job) >= locks[job.next - 2]) {
       const sentence = job.next++;
@@ -316,7 +355,7 @@ const lesson = (() => {
   }
 
   function observe(job, values, captured, message) {
-    if (active !== job || job.failure) return;
+    if (active !== job || job.failure || job.paused) return;
     if (position(job) >= locks[job.next - 2]) commitDue(job);
     const received = now(job);
     const at = position(job);
@@ -333,8 +372,103 @@ const lesson = (() => {
     lines.forEach((line, index) => line.classList.toggle('spoken', index === i));
   }
 
+  function setTime(ms) {
+    slider.value = ms;
+    const label = (ms >= timing.duration ? timing.duration / 1000 : Math.floor(ms / 100) / 10).toFixed(1) + ' s';
+    if (clock.textContent !== label) clock.textContent = label;
+    const description = label + ' of ' + (timing.duration / 1000).toFixed(1) + ' s, ' +
+      el('window-result').textContent + ', ' + el('cue-target').textContent;
+    if (slider.getAttribute('aria-valuetext') !== description) slider.setAttribute('aria-valuetext', description);
+  }
+
+  function diagram() {
+    WindowView.start({ ...timing, windowMs, pitch: shift ? units(shift) : 'Original pitch',
+      countBlocks: panel.classList.contains('shortcuts') });
+  }
+
+  function newJob(sample = null) {
+    return {
+      sample, pattern: patterns.value, period: Valence.examplePeriod(patterns.value),
+      trial: Valence.createTrial(locks, { ...cfg, windowMs }),
+      nodes: [], next: 2, delivered: [], part: -1, from: 0, history: [], limit: 0
+    };
+  }
+
+  function showEvents(job, events, at, first = 0) {
+    let index = first;
+    while (index < events.length && events[index].at <= at) {
+      const e = events[index++];
+      WindowView.reading(e.state, e.captured, e.at);
+    }
+    if (first === 0 || index > first) {
+      const point = events[index - 1];
+      if (point) {
+        meter(point.state, point.message);
+        transcript(point.delivered ?? job.delivered, point.state.pending);
+      } else {
+        meter(null, 'Waiting for signal');
+        transcript();
+      }
+    }
+    return index;
+  }
+
+  function inspect(requested) {
+    if (panel.hidden || active?.sample || active?.failure || panel.dataset.phase === 'loading') return;
+    const job = active ?? finished ?? newJob();
+    if (active && !job.paused) {
+      if (camera) {
+        job.limit = Math.max(job.limit, Math.min(position(job), timing.duration));
+        // A pause breaks live coverage. Keep past audio choices immutable,
+        // discard a pending cue and start a fresh window on return to live.
+        job.trial.cancel();
+      }
+      silence(job);
+    }
+    active = job;
+    finished = null;
+    job.complete = false;
+    job.paused = true;
+    const at = Math.max(0, Math.min(requested, camera ? job.limit : timing.duration));
+    job.from = at;
+    panel.dataset.phase = 'paused';
+    controls('paused');
+    diagram();
+    if (camera) {
+      job.reviewIndex = showEvents(job, job.history, at);
+      job.replaying = true;
+      job.pending = null;
+      job.hadReading = false;
+      job.outcome = null;
+    } else {
+      const { events, ...restored } = Valence.restoreExample(job.pattern, at, locks, { ...cfg, windowMs });
+      Object.assign(job, restored);
+      showEvents(job, events, at);
+      const state = job.trial.read(at);
+      job.pending = state.pending;
+      job.outcome = state.outcome;
+      job.hadReading = state.value !== null;
+    }
+    job.part = timing.starts.findLastIndex(start => at >= start);
+    if (at < timing.ends[job.part]) highlight(job.part);
+    else {
+      panel.dataset.speaking = '';
+      for (const line of lines) line.classList.remove('spoken');
+    }
+    WindowView.frame(at, job.part + 1, true);
+    setTime(at);
+    const end = at >= timing.duration;
+    if (end) {
+      WindowView.finish();
+      play.title = 'Replay instruction';
+      play.setAttribute('aria-label', play.title);
+    }
+    status.textContent = end ? 'End · Drag to review or play again.' : camera ?
+      'Paused · Review past signals only.' : 'Paused · Drag or step with ← →';
+  }
+
   function update(job) {
-    if (active !== job) return;
+    if (active !== job || job.paused) return;
     const elapsed = position(job);
     const part = timing.starts.findLastIndex(start => elapsed >= start);
     if (part !== job.part) {
@@ -342,40 +476,47 @@ const lesson = (() => {
       panel.dataset.phase = part === 3 ? 'target' : 'listening';
       highlight(part);
     }
-    if (!job.failure && elapsed >= 0) {
+    if (!job.failure && ctx.currentTime >= job.start + job.from / 1000) {
       WindowView.frame(elapsed, part + 1);
-      if (camera) {
-        if (!job.unsubscribe) job.unsubscribe = camera((...args) => observe(job, ...args));
+      if (camera && job.replaying && (elapsed < job.limit || job.limit === timing.duration)) {
+        job.reviewIndex = showEvents(job, job.history, elapsed, job.reviewIndex);
       } else {
-        const tick = Math.floor(elapsed / job.period);
-        if (tick !== job.tick) {
-          job.tick = tick;
-          observe(job, Valence.example(job.pattern, tick), tick * job.period);
+        if (camera) {
+          if (job.replaying) {
+            job.replaying = false;
+            display(job, job.trial.read(now(job)), 'Fresh window');
+          }
+          if (!job.unsubscribe) job.unsubscribe = camera((...args) => observe(job, ...args));
+        } else {
+          const tick = Math.floor(elapsed / job.period);
+          if (job.tick == null || tick > job.tick) {
+            job.tick = tick;
+            observe(job, Valence.example(job.pattern, tick), tick * job.period);
+          }
+        }
+        const state = job.trial.read(now(job));
+        if ((job.hadReading && state.value === null) || (job.pending && state.pending === null)) {
+          display(job, state, state.value === null ? 'Signal lost · reset' : '');
         }
       }
-      const state = job.trial.read(now(job));
-      if ((job.hadReading && state.value === null) || (job.pending && state.pending === null)) {
-        display(job, state, state.value === null ? 'Signal lost · reset' : '');
-      }
+      setTime(elapsed);
     }
     if (active === job) job.frame = requestAnimationFrame(() => update(job));
   }
 
-  async function start(sample = null) {
-    if (active || panel.hidden || (sample && camera)) return;
-    reset();
-    const job = active = {
-      sample, pattern: patterns.value, period: Valence.examplePeriod(patterns.value),
-      trial: Valence.createTrial(locks, { ...cfg, windowMs }),
-      nodes: [], next: 2, delivered: [], part: -1
-    };
+  async function start(sample = null, resume = false) {
+    if (panel.hidden || (sample && camera) || (active && !resume)) return;
+    if (!resume) reset();
+    const focus = document.activeElement;
+    const job = active = resume ? active : newJob(sample);
+    job.paused = false;
     panel.dataset.phase = 'loading';
-    controls(sample || 'lesson');
+    controls(sample || 'loading');
     status.textContent = 'Loading audio…';
     try {
       await prepare();
       if (active !== job) return;
-      job.start = ctx.currentTime + .025;
+      job.start = ctx.currentTime + .025 - job.from / 1000;
       if (sample) {
         const amount = sample === 'sample-selected' ? shift : 0;
         schedule(job, 2, amount, job.start);
@@ -385,9 +526,18 @@ const lesson = (() => {
         status.textContent = 'Sentence 3 · ' + (amount ? units(amount) : 'original pitch');
         return;
       }
-      job.original = starts.map((frame, i) => schedule(job, i, 0, job.start + frame / rate));
-      WindowView.start({ ...timing, windowMs, pitch: shift ? units(shift) : 'Original pitch' });
-      status.textContent = hint;
+      job.original = starts.map((frame, i) => schedule(job, i,
+        job.delivered.includes(i + 1) ? shift : 0, job.start + frame / rate));
+      if (!resume) diagram();
+      controls('lesson');
+      if (document.activeElement === document.body && (focus === play || focus === slider)) {
+        focus.focus({ preventScroll: true });
+      }
+      panel.dataset.phase = 'listening';
+      WindowView.frame(job.from, Math.max(1, job.part + 1), true);
+      setTime(job.from);
+      status.textContent = job.replaying ? 'Reviewing past signals.' :
+        describe(job, { pending: job.pending, outcome: job.outcome });
       commitDue(job);
       update(job);
     } catch {
@@ -398,7 +548,7 @@ const lesson = (() => {
   }
 
   function disconnected(reason) {
-    if (!active || !camera) return false;
+    if (!active || !camera || active.paused || active.replaying) return false;
     active.failure = reason;
     active.unsubscribe?.();
     active.unsubscribe = null;
@@ -417,7 +567,64 @@ const lesson = (() => {
     start();
   }
 
-  play.addEventListener('click', () => active ? stop() : start());
+  function togglePlayback() {
+    if (play.disabled) return;
+    if (!active) return start();
+    if (active.failure) return stop();
+    if (!active.paused) {
+      inspect(position(active));
+      slider.focus({ preventScroll: true });
+      return;
+    }
+    if (active.from < timing.duration) return start(null, true);
+    stop();
+    start();
+  }
+
+  play.addEventListener('click', togglePlayback);
+  resetButton.addEventListener('click', () => {
+    stop();
+    play.focus();
+  });
+
+  for (const jump of panel.querySelectorAll('.jump')) {
+    jump.addEventListener('click', () => {
+      inspect(Number(jump.dataset.at));
+      slider.focus({ preventScroll: true });
+    });
+  }
+
+  slider.addEventListener('pointerdown', event => {
+    if (event.button === 0 && active && !active.paused) inspect(position(active));
+  });
+  slider.addEventListener('input', () => {
+    // Tenths make the 3.0 s tie and 3.5 s crossing easy to land on.
+    inspect(Math.round(slider.valueAsNumber / 100) * 100);
+  });
+  slider.addEventListener('keydown', event => {
+    const key = event.key;
+    if (key === ' ' || key === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) togglePlayback();
+      return;
+    }
+    if (!['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+    event.preventDefault();
+    const job = active ?? finished;
+    if (!job) return;
+    const at = slider.valueAsNumber;
+    const forward = key === 'ArrowRight' || key === 'ArrowUp';
+    if (key === 'Home' || key === 'End') return inspect(key === 'Home' ? 0 : timing.duration);
+    if (camera) {
+      const times = job.history.filter(e => e.captured != null).map(e => e.at);
+      const current = times.findLastIndex(t => t <= at + .001);
+      return inspect(forward ? times[current + 1] ?? timing.duration : times[current - 1] ?? 0);
+    }
+    // Step from the measurement being displayed, even if pause landed
+    // between captures. Left always reveals the preceding window.
+    const step = Math.floor((at + .001) / job.period) + (forward ? 1 : -1);
+    inspect(step * job.period);
+  });
   for (const button of samples) {
     button.addEventListener('click', () => {
       if (camera || (active && !active.sample)) return;

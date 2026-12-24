@@ -8,12 +8,12 @@
   <meta name="description" content="See how a rolling window of facial expression signals changes the pitch of the next sentence. Try a simulated example or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
-  <script src="valence.js?v=12" defer></script>
-  <script src="window-view.js?v=12" defer></script>
-  <script src="lesson.js?v=12" defer></script>
+  <script src="valence.js?v=13" defer></script>
+  <script src="window-view.js?v=13" defer></script>
+  <script src="lesson.js?v=13" defer></script>
   <script src="coach.js?v=11" defer></script>
   <script src="camera.js?v=10" defer></script>
   <title>Voice coach · Response demo</title>
@@ -207,32 +207,40 @@
               <div class="key" aria-hidden="true"><span>Negative</span><span>Other</span></div>
             </div>
             <div class="guide-row guide-still">
-              <span>Earlier</span>
+              <span class="static-time">Earlier</span>
+              <button type="button" class="jump" data-at="3000" aria-label="Inspect 50 percent at 3.0 seconds" title="Pause at 3.0 seconds">3.0 s</button>
               <div class="track earlier" aria-hidden="true">
                 <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
               </div>
               <span class="result-no">50% <span class="sr-only">negative</span> · No cue</span>
             </div>
             <div class="guide-row guide-still">
-              <span>Later</span>
+              <span class="static-time">Later</span>
+              <button type="button" class="jump" data-at="3500" aria-label="Inspect 67 percent at 3.5 seconds" title="Pause at 3.5 seconds">3.5 s</button>
               <div class="track later" aria-hidden="true">
                 <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
               </div>
               <span class="result-yes">67% <span class="sr-only">negative</span> · Cue</span>
             </div>
             <div id="moving-window" hidden>
-              <svg id="window-timeline" viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <clipPath id="observed-window"><rect id="window-clip" y="7" height="28"/></clipPath>
-                  <g id="window-blocks"></g>
-                </defs>
-                <rect class="timeline-bed" x="0" y="7" width="1000" height="28" rx="5"/>
-                <use href="#window-blocks" opacity=".36"/>
-                <use href="#window-blocks" clip-path="url(#observed-window)"/>
-                <rect id="window-outline" y="3" height="36" width="0" rx="7"/>
-                <g id="cue-marks"></g>
-                <path id="playhead" d="M0 5V37"/>
-              </svg>
+              <div class="time-track">
+                <svg id="window-timeline" viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <clipPath id="observed-window"><rect id="window-clip" y="7" height="28"/></clipPath>
+                    <g id="window-blocks"></g>
+                  </defs>
+                  <rect class="timeline-bed" x="0" y="7" width="1000" height="28" rx="5"/>
+                  <use href="#window-blocks" opacity=".36"/>
+                  <use href="#window-blocks" clip-path="url(#observed-window)"/>
+                  <rect id="window-outline" y="3" height="36" width="0" rx="7"/>
+                  <g id="cue-marks"></g>
+                  <path id="playhead" d="M0 5V37"/>
+                </svg>
+                <input type="range" id="seek-time" min="0" max="1" value="0" step="any"
+                       aria-label="Lesson timeline" aria-describedby="seek-help" autocomplete="off"
+                       title="Drag to pause. Use the arrow keys to step through measurements.">
+              </div>
+              <span id="seek-help" class="sr-only">Drag to inspect a moment. Left and right step by one measurement. Press Space to pause or resume.</span>
               <div class="window-stats">
                 <span id="window-range"></span>
                 <span id="window-result"></span>
@@ -253,9 +261,14 @@
         <div class="lesson-playback">
           <button type="button" class="play-one" id="play-lesson" aria-label="Play instruction">
             <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="currentColor">
-              <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2"/>
+              <path d="M4 3Q4 1 6 2.2L16 8Q18 9 16 10L6 15.8Q4 17 4 15Z"/>
+              <rect x="3" y="2" width="4.5" height="14" rx="1"/><rect x="10.5" y="2" width="4.5" height="14" rx="1"/>
             </svg>
           </button>
+          <button type="button" id="stop-lesson" class="play-one" aria-label="Stop and reset" title="Stop and reset" hidden>
+            <svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M4 3h10q1 0 1 1v10q0 1-1 1H4q-1 0-1-1V4q0-1 1-1Z"/></svg>
+          </button>
+          <span id="play-clock" aria-hidden="true" hidden></span>
           <p id="lesson-status" role="status"></p>
         </div>
         <div class="input-tools">

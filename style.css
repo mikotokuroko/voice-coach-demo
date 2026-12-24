@@ -237,12 +237,12 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   height: 21px; position: relative; margin-inline: 4px;
 }
 .track i { background: var(--other); border-radius: 4px; }
-.earlier i:nth-child(n+7), .later i:nth-child(-n+2), .later i:last-child { opacity: .3; }
+.earlier i:nth-child(n+7), .later i:first-child, .later i:nth-child(n+8) { opacity: .3; }
 .track::after {
   position: absolute; content: ""; grid-column: 1 / span 6; inset: -4px;
   border-radius: 7px; border: 2px solid var(--event);
 }
-.later::after { grid-column: 3 / span 6; }
+.later::after { grid-column: 2 / span 6; }
 .result-yes { color: var(--event); font-weight: 630; }
 .boundary-example {
   padding-left: 6%; border-left: 1px solid var(--line);
@@ -406,6 +406,40 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 }
 @media (max-height: 640px) {
   #window-timeline { height: 32px; }
+}
+
+/* The existing signal strip doubles as a scrubber. Align the native
+   thumb's centre with the SVG cursor at both endpoints. */
+#valence:not(.shortcuts) .jump, #valence.shortcuts .static-time { display: none; }
+.jump {
+  color: var(--event); background: #203b38; border-radius: 7px; justify-content: center;
+  font: inherit; font-weight: 600; padding: 3px 2px; margin-block: -3px;
+}
+.jump:hover { background: #29524d; }
+.time-track { position: relative; min-width: 0; margin-inline: 8px; }
+#seek-time {
+  position: absolute; top: 50%; left: -8px; transform: translateY(-50%);
+  width: calc(100% + 16px); height: 40px; margin: 0; padding: 0;
+  border: 0; background: transparent; appearance: none; cursor: grab; touch-action: pan-y;
+}
+#seek-time:active { cursor: grabbing; }
+#seek-time:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 8px; }
+#seek-time::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; border-radius: 100%;
+  border: 2px solid #172426; background: #fff; box-shadow: 0 1px 4px #0006;
+}
+#seek-time::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 100%;
+  border: 2px solid #172426; background: #fff; box-shadow: 0 1px 4px #0006;
+}
+#seek-time::-moz-range-track { background: transparent; }
+#valence[data-phase=paused] :is(#window-clip, #window-outline, #threshold-fill) { transition: none; }
+#stop-lesson { flex: 0 0 36px; height: 36px; }
+#play-clock { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+#valence[data-phase=paused] #lesson-status { color: var(--event); }
+@media (max-width: 1120px) {
+  .lesson-playback { gap: 7px; }
+  #play-clock { font-size: .94rem; }
 }
 
 @media (max-width: 1110px) {

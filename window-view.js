@@ -10,7 +10,6 @@ const WindowView = (() => {
   const clip = el('window-clip');
   const cursor = el('playhead');
   const marks = el('cue-marks');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const time = ms => (ms / 1000).toFixed(1);
   const sentence = n => 'Sentence ' + n;
   let config, cue, applied, previous, part, outcome;
@@ -48,8 +47,9 @@ const WindowView = (() => {
     if (!cue) {
       const status = outcome === 'expired' ? 'Cue expired' :
         outcome === 'cancelled' ? 'Cue cancelled' : done ? 'No cue' : 'Waiting for more than 50%';
+      const paused = panel.dataset.phase === 'paused';
       sequence(status, done ? 'All sentences' : sentence(part || 1),
-        done ? 'Finished' : 'Playing', !done && part < config.starts.length && outcome === 'waiting' ?
+        done ? 'Finished' : paused ? 'Paused' : 'Playing', !done && part < config.starts.length && outcome === 'waiting' ?
           'Next sentence' : 'No pitch change', 'Original pitch');
       return;
     }
@@ -58,7 +58,8 @@ const WindowView = (() => {
       sequence(heading, source, note, 'No sentence left', 'No pitch change');
       return;
     }
-    const phase = part < target ? 'Queued · ' : part === target && !done ? 'Playing · ' : '';
+    const playing = part === target && !done && panel.dataset.phase !== 'paused';
+    const phase = part < target ? 'Queued · ' : playing ? 'Playing · ' : '';
     sequence(heading, source, note, sentence(target), phase + config.pitch);
   }
 
@@ -73,6 +74,11 @@ const WindowView = (() => {
   }
 
   function start(settings) {
+    // Rewinding clears the visual history without hiding the focused slider.
+    marks.replaceChildren();
+    blocks.replaceChildren();
+    cue = applied = previous = null;
+    part = 0;
     config = settings;
     outcome = 'waiting';
     panel.classList.add('tracking');
@@ -104,9 +110,15 @@ const WindowView = (() => {
     windowAt(end, state.observedMs);
     el('threshold-meter').classList.toggle('measured', state.full);
     el('threshold-fill').setAttribute('width', 100 * state.negativeMs / config.windowMs);
-    el('window-result').textContent = state.value === null ? 'Window reset' :
-      !state.full ? 'Filling window' : percent(state) + ' negative' +
-      (state.share === .5 && !cue ? ' · No cue' : '');
+    const count = config.countBlocks && state.full ?
+      state.intervals.filter(block => block.negative).length + ' of ' + state.intervals.length + ' negative · ' : '';
+    const result = el('window-result');
+    if (state.value === null) result.textContent = 'Window reset';
+    else if (!state.full) result.textContent = 'Filling window';
+    else {
+      const tie = state.share === .5 && !cue ? ' · No cue' : '';
+      result.textContent = count + percent(state) + (count ? '' : ' negative') + tie;
+    }
   }
 
   function mark(state, position) {
@@ -149,14 +161,13 @@ const WindowView = (() => {
     if (captured != null || state.value === null) {
       record(state, captured ?? position);
       previous = state.full ? state : null;
-      if (reduced.matches) cursor.setAttribute('transform', 'translate(' + x(position) + ' 0)');
     }
   }
 
-  function frame(elapsed, current) {
+  function frame(elapsed, current, force = false) {
     if (!config) return;
-    if (!reduced.matches) cursor.setAttribute('transform', 'translate(' + x(elapsed) + ' 0)');
-    if (current !== part) {
+    cursor.setAttribute('transform', 'translate(' + x(elapsed) + ' 0)');
+    if (force || current !== part) {
       part = current;
       explain();
     }

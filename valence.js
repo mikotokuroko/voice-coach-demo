@@ -174,6 +174,31 @@ const Valence = (() => {
       : [.28, .08, .24, .06, .23, .03, .08];
   }
 
-  return { labels, settings, score, createGate, createTrial, examplePeriod, example };
+  // Rebuild the deterministic example up to a seek position. Replay the
+  // actual measurements and audio locks in timestamp order. No future
+  // observation or decision is allowed to leak into the inspected window.
+  function restoreExample(pattern, at, locks, cfg = settings) {
+    if (!Number.isFinite(at) || at < 0) throw new RangeError('Invalid seek time');
+    const trial = createTrial(locks, cfg);
+    const period = examplePeriod(pattern);
+    const delivered = [], events = [];
+    let next = 2, tick = -1;
+    while (true) {
+      const sample = (tick + 1) * period;
+      const lock = locks[next - 2] ?? Infinity;
+      if (Math.min(sample, lock) > at) break;
+      if (lock <= sample) {
+        if (trial.commit(next, lock, lock)) delivered.push(next);
+        next++;
+        events.push({ at: lock, state: trial.read(lock) });
+      } else {
+        const state = trial.observe(example(pattern, ++tick), sample, sample, sample);
+        events.push({ at: sample, captured: sample, state });
+      }
+    }
+    return { trial, next, tick, delivered, events };
+  }
+
+  return { labels, settings, score, createGate, createTrial, examplePeriod, example, restoreExample };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Valence;

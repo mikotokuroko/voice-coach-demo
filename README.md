@@ -6,9 +6,17 @@
 
 ## Try the rolling window
 
-Before playback, the diagram illustrates the rule with two views of the same signal. Press the large play button to replace them with the current run. The white cursor follows the audio. The mint outline advances as each new measurement closes an interval. Coral is qualifying negative time and slate is other observed time. Older blocks dim as they leave the window. The vertical tick on the lower meter marks 50%.
+For a quick comparison, click **3.0 s** in the opening diagram, then press **→** once to see **3.5 s**. These two shortcuts are available on **Crossing** with the default 3-second window. Neither starts audio.
 
-With the default **Crossing** example, three of six half-second intervals are negative at 3.0 s (50%, no cue). At 3.5 s the first interval has dropped out and a new negative interval brings the count to four of six (67%). A mint marker records when the cue arrived. The diagram shows the current sentence and the next unlocked one, first queued and then playing. The crossing time and target stay visible after playback. Stop, replay, change settings or switch tabs to clear the run. With reduced motion enabled, the cursor steps with the measurements.
+Press **Play** to listen. Use **Pause** or drag the white handle to inspect the diagram. Dragging pauses playback and seeks in tenths of a second. With the timeline focused, **← / →** step by one measurement, **Home / End** jump to either end and **Space** resumes or pauses. Resume plays from the chosen point, including the middle of a sentence. You can still drag after playback ends. The square button resets the lesson.
+
+The white cursor follows the audio. The mint outline advances as each new measurement closes an interval. Coral is qualifying negative time and slate is other observed time. Older blocks dim as they leave the window. The vertical tick on the lower meter marks 50%.
+
+With the default **Crossing** example, three of six half-second intervals are negative at 3.0 s (50%, no cue). At 3.5 s the first interval has dropped out and a new negative interval brings the count to four of six (67%). A mint marker records when the cue arrived. The diagram shows the current sentence and the next unlocked one, first queued and then playing. The crossing time and target stay visible after playback. Stop, replay, change settings or switch tabs to clear the run. With reduced motion enabled, the outline updates without sliding between measurements.
+
+For simulated examples, seeking rebuilds the chosen window and all sentence choices up to that time in chronological order. Moving back before a cue removes its marker, pending choice and pitch highlight. Resuming preserves the original sentence boundaries and silent gaps.
+
+In camera mode, review is limited to elapsed time. The camera preview stays on while paused. Analysis stops during pause and review. Only the displayed interval classifications and cue decisions remain temporarily in this tab for review. Video and score values are never replayed. Returning to live input starts a fresh window and clears any uncommitted cue. Already chosen audio stays unchanged. Stop the camera or switch tabs to clear this history.
 
 Set **Window length** from 1.0 to 5.0 seconds in 0.1-second steps (default **3.0 s**). Set **Pitch change** from 0 to +6 semitones in steps of one (default **+2**). Zero is an original-pitch control. Drag either slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both settings apply to the preview and the camera. They lock during setup and playback. A change clears earlier evidence. Switching modes keeps the settings until you reload.
 

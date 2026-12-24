@@ -3,7 +3,7 @@
 // node --test tests/valence.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGate, createTrial, example, examplePeriod, labels, score, settings } = require('../valence.js');
+const { createGate, createTrial, example, examplePeriod, labels, restoreExample, score, settings } = require('../valence.js');
 
 const mixed = [.24, .08, .23, .06, .28, .03, .08];
 const neutral = [.03, .01, .02, .08, .02, .03, .81];
@@ -249,6 +249,41 @@ test('crossing moves from an exact tie to a single cue for the next unlocked sen
   assert.equal(simulate('crossing', 5000).changed[0], 4);
   for (let w = 1000; w <= 5000; w += 100) {
     assert.equal(simulate('crossing', w).changed.length, 1, 'one cue at ' + w + ' ms');
+  }
+});
+
+test('seek across the tie and cue in either direction without seeing a future choice', () => {
+  const seek = ms => restoreExample('crossing', ms, locks);
+  for (const [at, share, pending, delivered] of [
+    [0, null, null, []], [3000, .5, null, []], [3500, 2 / 3, 3, []],
+    [5600, 2 / 3, null, [3]], [3499, .5, null, []], [2999, null, null, []],
+    [3500, 2 / 3, 3, []], [locks[1], 2 / 3, null, [3]]
+  ]) {
+    const restored = seek(at);
+    const state = restored.trial.read(at);
+    assert.equal(state.share, share);
+    assert.equal(state.pending, pending);
+    assert.deepEqual(restored.delivered, delivered);
+    assert.ok(restored.events.every(e => e.at <= at));
+    assert.equal(restored.events.filter(e => e.captured != null).length, Math.floor(at / 500) + 1);
+  }
+  const resumed = seek(3500);
+  assert.equal(resumed.trial.observe(example('crossing', 8), 4000, 4000, 4000).pending, 3);
+  assert.equal(resumed.trial.observe(example('crossing', 9), 4500, 4500, 4500).pending, 3);
+  assert.equal(resumed.trial.commit(3, locks[1], locks[1]), true);
+  assert.equal(resumed.trial.commit(3, locks[1], locks[1]), false);
+  assert.throws(() => seek(Infinity), RangeError);
+});
+
+test('seek to the end agrees with uninterrupted examples for every window length', () => {
+  for (const pattern of ['crossing', 'mixed', 'sustained', 'late', 'last', 'brief', 'neutral']) {
+    for (let windowMs = 1000; windowMs <= 5000; windowMs += 100) {
+      const end = restoreExample(pattern, 9382.75, locks, { ...settings, windowMs });
+      const state = end.trial.read(9382.75);
+      assert.deepEqual({ changed: end.delivered, outcome: state.outcome },
+        simulate(pattern, windowMs), pattern + ' ' + windowMs);
+      assert.equal(state.pending, null);
+    }
   }
 });
 
