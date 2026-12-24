@@ -21,47 +21,81 @@ Combine settings to test them together. With all four neutral, the cue still app
 
 ## How a cue is calculated
 
-This is a prototype facial-expression proxy. It does not measure internal feelings or confusion or reproduce iMotions AFFDEX. There is no established conversion between the two scores. No threshold, classification accuracy or driving outcome has been validated in a participant study. The [scoring code](valence.js) and [camera worker](engine/detect.js) use the same validity rules.
+[Open **How scores work** in the demo](https://mikotokuroko.github.io/voice-coach-demo/#scores). Each valid interval gets a binary label. A cue requires **more than half of a full window’s duration** to be labelled Negative.
 
-### 1. Label each valid reading
+This prototype uses DeepFace facial-expression scores as a proxy. The thresholds are experimental. They have no scientific validation, and there is no established conversion to iMotions AFFDEX. These scores cannot establish feelings, confusion or driving outcomes.
 
-OpenCV.js runs the DeepFace expression ONNX model locally in WebAssembly. It detects one complete face, scales the crop to 224 × 224, converts to grayscale and resizes to 48 × 48. The browser crop omits eye alignment. The seven model outputs must be finite, in [0, 1], and sum to 1 ± 0.005. Divide each by that sum, in [DeepFace label order](https://github.com/serengil/deepface/blob/master/deepface/models/demography/DemographyUtils.py).
+### 1. Normalize the seven scores
 
-```text
-[angry, disgust, fear, happy, sad, surprise, neutral]
-N = angry + disgust + fear + sad
-P = happy
-V = P − N
-lead = max(angry, disgust, fear, sad) − max(happy, surprise, neutral)
+Each model score $r_k$ must be finite and in $[0,1]$. Accept a sum within 0.005 of 1, then divide each score by that sum.
+
+```math
+S = \sum_{k=1}^{7} r_k,\qquad |S-1|\le 0.005,\qquad p_k = \frac{r_k}{S}
 ```
 
-**Negative** requires all three conditions together, including equality. **V ≤ −0.50**, **N ≥ 0.65** and **lead ≥ 0.05**. Every other valid reading is **Other**. Neutral and surprise have zero weight in V, but either can veto a negative label through the lead test. The rules use unrounded values with a floating-point allowance at equality.
+The letters below name the seven normalized probabilities $p_k$ in [DeepFace order](https://github.com/serengil/deepface/blob/master/deepface/models/demography/DemographyUtils.py). Both rows are synthetic.
 
-| Synthetic scores in the order above (%) | N | V | Lead | Label |
+| Reading | Angry $a$ | Disgust $d$ | Fear $f$ | Happy $h$ | Sad $s$ | Surprise $u$ | Neutral $n$ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Crossing at 3.0 s | 0.28 | 0.08 | 0.24 | 0.06 | 0.23 | 0.03 | 0.08 |
+| Neutral leads | 0.20 | 0.16 | 0.15 | 0.05 | 0.14 | 0.04 | 0.26 |
+
+### 2. Give each valid interval a binary label
+
+$N$ sums four negative probabilities. Valence $V$ subtracts that sum from happy, the only positive term. The margin $M$ compares the strongest individual negative class with the strongest of happy, surprise and neutral.
+
+```math
+\begin{aligned}
+ N &= a+d+f+s \\
+ V &= h-N \\
+ M &= \max(a,d,f,s)-\max(h,u,n)
+\end{aligned}
+```
+
+All three tests are inclusive. Use the unrounded scores. The [scoring code](valence.js) allows for floating-point roundoff at equality.
+
+```math
+b_i=\begin{cases}
+1 & \text{if } N\ge 0.65 \ \land\ V\le -0.50 \ \land\ M\ge 0.05 \\
+0 & \text{otherwise}
+\end{cases}
+```
+
+| Reading | Negative sum $N$ | Valence $V$ | Class margin $M$ | Label $b_i$ |
 | --- | ---: | ---: | ---: | --- |
-| 28, 8, 24, 6, 23, 3, 8 | 0.83 | 0.06 − 0.83 = −0.77 | 0.28 − 0.08 = 0.20 | Negative |
-| 20, 16, 15, 5, 14, 4, 26 | 0.65 | 0.05 − 0.65 = −0.60 | 0.20 − 0.26 = −0.06 | Other, neutral leads |
+| Crossing at 3.0 s | 0.83 | 0.06 − 0.83 = −0.77 | 0.28 − 0.08 = 0.20 | 1 · Negative |
+| Neutral leads | 0.65 | 0.05 − 0.65 = −0.60 | 0.20 − 0.26 = −0.06 | 0 · Other |
 
-### 2. Measure time in the rolling window
+Every second labelled Negative contributes one full second, regardless of how far the scores exceed the thresholds. The second reading passes the sum and valence tests. Its margin fails because neutral exceeds every negative class.
 
-Set **Window length** to 1–5 s in 0.1 s steps, default 3 s. Each pair of consecutive valid captures closes an interval. The **earlier** reading labels that interval. At capture time `t`, clip each interval to `[t − W, t)`. Sum the lengths labelled Negative, then divide by **W**, the full window duration. Uneven intervals count by elapsed time. There is no extrapolation after the latest capture. A partial window cannot trigger. A full window must be **strictly over 50%** negative, allowing 0.000001 ms for timing roundoff.
+### 3. Weight by time in the rolling window
 
-Open **How scores work**, select **3.0 s** in the diagram, then press **→** on the timeline to inspect **3.5 s**. In Crossing each cell lasts 0.5 s. N here means Negative and O means Other.
+At capture time $t$, look back $W$ seconds (1–5 in 0.1 s steps, default 3). The **earlier** of two consecutive valid readings labels the interval between them. Let $\Delta t_i$ be its duration inside $[t-W,t)$. A longer interval contributes more. No time is added after the latest capture.
 
-| At | Window | Closed intervals | Negative time | Decision |
+Compute the Negative share $R(t)$ only with full coverage. Exactly 50% never qualifies.
+
+```math
+\sum_i \Delta t_i=W,\qquad R(t)=\frac{\sum_i b_i\,\Delta t_i}{W},\qquad R(t)>0.50
+```
+
+In **Crossing**, each interval lasts 0.5 s. The 3.0 s reading labels the interval ending at 3.5 s. The new Other reading at 3.5 s starts the next interval.
+
+| At | Window (s) | Labels in time order | Negative time / window | Decision |
 | --- | --- | --- | --- | --- |
-| 3.0 s | [0, 3.0) | O O N N O N | 1.5 / 3 = 50% | No cue |
-| 3.5 s | [0.5, 3.5) | O N N O N N | 2 / 3 ≈ 67% | Queue sentence 3 |
+| 3.0 s | [0, 3.0) | 0 0 1 1 0 1 | 1.5 / 3 = 50% | No cue |
+| 3.5 s | [0.5, 3.5) | 0 1 1 0 1 1 | 2 / 3 ≈ 67% | Queue sentence 3 |
 
-The 3.0 s sample labels the 3.0–3.5 s interval. At 3.5 s the latest reading is already Other. It starts the next interval. The table and timeline show the last **closed** interval.
+Select **3.0 s** in the demo and press **→** on the timeline to check **3.5 s**. Under **How scores work**, choose **Inspect timeline values**. The timing comparison allows 0.000001 ms for roundoff.
 
-The camera targets three measurements per second with one inference in flight. All synthetic patterns except Crossing use that cadence. A missing, multiple, partial or poorly lit face, an invalid reading, a duplicate or reversed timestamp, or a gap or sample age over 750 ms clears evidence and cancels a pending cue. Unknown time counts toward neither label. A new full window is required. A model error stops analysis.
+**Gaps and resets.** The [camera worker](engine/detect.js) runs the DeepFace ONNX model locally using OpenCV.js and WebAssembly. It scales one complete face to 224 × 224, converts to grayscale and resizes to 48 × 48 without eye alignment. The camera targets three readings per second with one inference in flight. Synthetic patterns other than Crossing use this cadence too.
 
-### 3. Queue once, then lock the next sentence
+A missing, multiple, partial or poorly lit face, an invalid reading, a duplicate or reversed timestamp, or a gap or sample age over 750 ms clears the window and cancels any pending cue. Unknown time counts toward neither label. A fresh full window is required. A model error stops analysis.
 
-The first qualifying window queues the selected settings for the first sentence still open **when the result arrives**. Each choice locks at the start of the preceding 200 ms gap. At normal speed, sentences 2, 3 and 4 lock at 2.159, 4.644 and 6.806 s and begin at 2.359, 4.844 and 7.006 s. A cue at or beyond the last lock shows **No sentence left** and never carries into a replay.
+### 4. Queue the next unlocked sentence
 
-A queued cue survives valid dips and expires 3 s after receipt. A callback more than 65 ms late leaves the scheduled original in place. The unexpired cue may move to the next open sentence with the same deadline. A sustained majority fires once. Following application or expiry, at least 1 s of full valid windows at or below half must precede a new majority.
+The first qualifying window queues the selected settings for the next sentence still unlocked **when the result arrives**. Each later sentence locks 200 ms before it starts. At normal speed, sentences 2, 3 and 4 lock at 2.159, 4.644 and 6.806 s and start at 2.359, 4.844 and 7.006 s. The 3.5 s cue leaves sentence 2 unchanged and targets sentence 3.
+
+A cue survives valid dips and expires 3 s after receipt. If scheduling is over 65 ms late, the original plays and the unexpired cue can move to the next open sentence with the same deadline. **No sentence left** ends the cue. It never carries into a replay. After application or expiry, full valid windows must stay at or below 50% for at least 1 s before another majority can trigger.
 
 ## Playback and review
 

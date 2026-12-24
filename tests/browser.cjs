@@ -87,6 +87,13 @@ async function run() {
     assert.equal(await id('run-time').textContent(), '2.0 / 3.0 s');
     assert.equal(await id('sample-class').textContent(), 'Other');
     await click('calculation summary');
+    await page.waitForURL(url + '#scores');
+    assert.equal(await id('scores-url').inputValue(), url + '#scores');
+    assert.equal(await data('queued'), '3');
+    const blocks = await id('scores .segments').evaluateAll(rows => rows.map(row => row.textContent.trim()));
+    assert.deepEqual(blocks, ['001101', '011011']);
+    await click('inspect-scores');
+    assert.ok(await id('window-equation').isVisible());
     const rows = await id('score-rows tr').allTextContents();
     assert.match(rows[0], /3\.0–3\.5 s28%8%24%6%23%3%8%0\.83−0\.770\.20Negative/);
     assert.match(rows[1], /0\.65−0\.60−0\.06Other/);

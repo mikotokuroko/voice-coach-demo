@@ -8,7 +8,7 @@
   <meta name="description" content="See how a rolling window of facial expression signals can change the next sentence’s pitch, speed, volume or words. Try a simulated example or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=16">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
@@ -17,6 +17,7 @@
   <script src="lesson.js?v=14" defer></script>
   <script src="coach.js?v=11" defer></script>
   <script src="camera.js?v=15" defer></script>
+  <script src="scores.js?v=1" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -255,37 +256,118 @@
       </details>
       <details id="calculation">
         <summary>How scores work</summary>
-        <div class="method">
-          <h3>What counts as negative?</h3>
-          <p>The DeepFace model returns seven scores. Each must be finite and in [0, 1], with a total of 1 ± 0.005. Divide each by the total.</p>
-          <div class="rules">
-            <p><strong>N ≥ 0.65</strong> N = angry + disgust + fear + sad.</p>
-            <p><strong>V ≤ −0.50</strong> V = happy − N. Happy is the only positive component.</p>
-            <p><strong>Lead ≥ 0.05</strong> Subtract the largest of happy, surprise and neutral from the largest negative score.</p>
+        <section class="method" id="scores" aria-labelledby="method-title">
+          <!-- Static MathML keeps the source TeX in each annotation. The linear spans are the text fallback. -->
+          <div class="method-head">
+            <h2 id="method-title">How scores work</h2>
+            <button type="button" id="copy-scores" aria-live="polite">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13.5a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5.5M14 10.5a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
+              <span>Copy link</span>
+            </button>
           </div>
-          <p><b>All three tests must pass.</b> All other valid readings count as Other. Surprise and neutral have zero weight in V.</p>
-          <div class="score-sheet" tabindex="0" role="region" aria-label="Synthetic calculation examples">
-            <table>
-              <caption id="score-caption">Synthetic scores · The second row fails the lead test.</caption>
-              <thead><tr><th scope="col">Sample</th><th scope="col">Angry</th><th scope="col">Disgust</th><th scope="col">Fear</th><th scope="col">Happy</th><th scope="col">Sad</th><th scope="col">Surprise</th><th scope="col">Neutral</th><th scope="col">N</th><th scope="col">V</th><th scope="col">Lead</th><th scope="col">Result</th></tr></thead>
-              <tbody id="score-rows"></tbody>
-            </table>
+          <input type="text" id="scores-url" aria-label="Link to How scores work" readonly hidden>
+          <p class="method-intro">The demo labels each valid interval <b>Negative</b> or <b>Other</b>. A cue requires <strong>more than 50% Negative time</strong> in a full window.</p>
+
+          <section class="method-step">
+            <h3><span>1</span> Normalize the seven model scores</h3>
+            <div class="normalize">
+              <p>DeepFace returns seven scores <span class="formula"><math><semantics><mrow><msub><mi>r</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">r_k</annotation></semantics></math><span class="linear">rₖ</span></span>. Each must be finite and in <span class="formula"><math><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,1]</annotation></semantics></math><span class="linear">[0, 1]</span></span>. Their sum <span class="formula"><math><semantics><mrow><mi>S</mi></mrow><annotation encoding="application/x-tex">S</annotation></semantics></math><span class="linear">S</span></span> must be within 0.005 of 1. Divide each by <span class="formula"><math><semantics><mrow><mi>S</mi></mrow><annotation encoding="application/x-tex">S</annotation></semantics></math><span class="linear">S</span></span> to get its probability <span class="formula"><math><semantics><mrow><msub><mi>p</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">p_k</annotation></semantics></math><span class="linear">pₖ</span></span>.</p>
+              <div class="formula-pair"><span class="formula"><math><semantics><mrow><mi>S</mi><mo>=</mo><mstyle displaystyle="true"><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mn>7</mn></munderover><msub><mi>r</mi><mi>k</mi></msub></mstyle></mrow><annotation encoding="application/x-tex">S=\displaystyle\sum_{k=1}^{7}r_k</annotation></semantics></math><span class="linear">S = sum of all seven scores</span></span> <span class="formula"><math><semantics><mrow><msub><mi>p</mi><mi>k</mi></msub><mo>=</mo><mstyle displaystyle="true"><mfrac><msub><mi>r</mi><mi>k</mi></msub><mi>S</mi></mfrac></mstyle></mrow><annotation encoding="application/x-tex">p_k=\dfrac{r_k}{S}</annotation></semantics></math><span class="linear">pₖ = rₖ / S</span></span></div>
+            </div>
+            <p class="example-label">Normalized probabilities · Synthetic “Crossing” example at 3.0 s</p>
+            <dl class="probabilities">
+              <div><dt>Angry</dt><dd><span class="formula"><math><semantics><mrow><mi>a</mi><mo>=</mo><mn>0.28</mn></mrow><annotation encoding="application/x-tex">a=0.28</annotation></semantics></math><span class="linear">a = 0.28</span></span></dd></div>
+              <div><dt>Disgust</dt><dd><span class="formula"><math><semantics><mrow><mi>d</mi><mo>=</mo><mn>0.08</mn></mrow><annotation encoding="application/x-tex">d=0.08</annotation></semantics></math><span class="linear">d = 0.08</span></span></dd></div>
+              <div><dt>Fear</dt><dd><span class="formula"><math><semantics><mrow><mi>f</mi><mo>=</mo><mn>0.24</mn></mrow><annotation encoding="application/x-tex">f=0.24</annotation></semantics></math><span class="linear">f = 0.24</span></span></dd></div>
+              <div><dt>Happy</dt><dd><span class="formula"><math><semantics><mrow><mi>h</mi><mo>=</mo><mn>0.06</mn></mrow><annotation encoding="application/x-tex">h=0.06</annotation></semantics></math><span class="linear">h = 0.06</span></span></dd></div>
+              <div><dt>Sad</dt><dd><span class="formula"><math><semantics><mrow><mi>s</mi><mo>=</mo><mn>0.23</mn></mrow><annotation encoding="application/x-tex">s=0.23</annotation></semantics></math><span class="linear">s = 0.23</span></span></dd></div>
+              <div><dt>Surprise</dt><dd><span class="formula"><math><semantics><mrow><mi>u</mi><mo>=</mo><mn>0.03</mn></mrow><annotation encoding="application/x-tex">u=0.03</annotation></semantics></math><span class="linear">u = 0.03</span></span></dd></div>
+              <div><dt>Neutral</dt><dd><span class="formula"><math><semantics><mrow><mi>n</mi><mo>=</mo><mn>0.08</mn></mrow><annotation encoding="application/x-tex">n=0.08</annotation></semantics></math><span class="linear">n = 0.08</span></span></dd></div>
+            </dl>
+          </section>
+
+          <section class="method-step">
+            <h3><span>2</span> Give the interval a binary label</h3>
+            <p>Add angry, disgust, fear and sad. Happy is the only positive term in valence. The margin compares the strongest negative class with the strongest of happy, surprise and neutral.</p>
+            <div class="measurements">
+              <div class="rule-labels" aria-hidden="true"><span>Measure</span><span>Formula</span><span>Worked example</span><span>Pass if</span></div>
+              <div class="test-row">
+                <b>Negative sum</b>
+                <span><span class="formula"><math><semantics><mrow><mi>N</mi><mo>=</mo><mi>a</mi><mo>+</mo><mi>d</mi><mo>+</mo><mi>f</mi><mo>+</mo><mi>s</mi></mrow><annotation encoding="application/x-tex">N=a+d+f+s</annotation></semantics></math><span class="linear">N = a + d + f + s</span></span></span>
+                <span><span class="formula"><math><semantics><mrow><mn>0.28</mn><mo>+</mo><mn>0.08</mn><mo>+</mo><mn>0.24</mn><mo>+</mo><mn>0.23</mn><mo>=</mo><mn>0.83</mn></mrow><annotation encoding="application/x-tex">0.28+0.08+0.24+0.23=0.83</annotation></semantics></math><span class="linear">0.28 + 0.08 + 0.24 + 0.23 = 0.83</span></span></span>
+                <strong><span class="sr-only">Pass if </span><span class="formula"><math><semantics><mrow><mi>N</mi><mo>≥</mo><mn>0.65</mn></mrow><annotation encoding="application/x-tex">N\ge 0.65</annotation></semantics></math><span class="linear">N ≥ 0.65</span></span></strong>
+              </div>
+              <div class="test-row">
+                <b>Valence</b>
+                <span><span class="formula"><math><semantics><mrow><mi>V</mi><mo>=</mo><mi>h</mi><mo>−</mo><mi>N</mi></mrow><annotation encoding="application/x-tex">V=h-N</annotation></semantics></math><span class="linear">V = h − N</span></span></span>
+                <span><span class="formula"><math><semantics><mrow><mn>0.06</mn><mo>−</mo><mn>0.83</mn><mo>=</mo><mo>−</mo><mn>0.77</mn></mrow><annotation encoding="application/x-tex">0.06-0.83=-0.77</annotation></semantics></math><span class="linear">0.06 − 0.83 = −0.77</span></span></span>
+                <strong><span class="sr-only">Pass if </span><span class="formula"><math><semantics><mrow><mi>V</mi><mo>≤</mo><mo>−</mo><mn>0.50</mn></mrow><annotation encoding="application/x-tex">V\le -0.50</annotation></semantics></math><span class="linear">V ≤ −0.50</span></span></strong>
+              </div>
+              <div class="test-row">
+                <b>Class margin</b>
+                <span><span class="formula"><math><semantics><mrow><mi>M</mi><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>d</mi><mo separator="true">,</mo><mi>f</mi><mo separator="true">,</mo><mi>s</mi><mo stretchy="false">)</mo><mo>−</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>h</mi><mo separator="true">,</mo><mi>u</mi><mo separator="true">,</mo><mi>n</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">M=\max(a,d,f,s)-\max(h,u,n)</annotation></semantics></math><span class="linear">M = max(a, d, f, s) − max(h, u, n)</span></span></span>
+                <span><span class="formula"><math><semantics><mrow><mn>0.28</mn><mo>−</mo><mn>0.08</mn><mo>=</mo><mn>0.20</mn></mrow><annotation encoding="application/x-tex">0.28-0.08=0.20</annotation></semantics></math><span class="linear">0.28 − 0.08 = 0.20</span></span></span>
+                <strong><span class="sr-only">Pass if </span><span class="formula"><math><semantics><mrow><mi>M</mi><mo>≥</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">M\ge 0.05</annotation></semantics></math><span class="linear">M ≥ 0.05</span></span></strong>
+              </div>
+            </div>
+            <p class="binary"><b>All three tests must pass.</b> Equality counts. This example gives interval <span class="formula"><math><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math><span class="linear">i</span></span> the label <span class="formula"><math><semantics><mrow><msub><mi>b</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">b_i=1</annotation></semantics></math><span class="linear">bᵢ = 1</span></span> (Negative). Any failure gives <span class="formula"><math><semantics><mrow><msub><mi>b</mi><mi>i</mi></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">b_i=0</annotation></semantics></math><span class="linear">bᵢ = 0</span></span> (Other).</p>
+            <p class="contrast-example"><b>Why the margin matters.</b> A second example passes the first two tests with <span class="formula"><math><semantics><mrow><mi>N</mi><mo>=</mo><mn>0.65</mn></mrow><annotation encoding="application/x-tex">N=0.65</annotation></semantics></math><span class="linear">N = 0.65</span></span> and <span class="formula"><math><semantics><mrow><mi>V</mi><mo>=</mo><mo>−</mo><mn>0.60</mn></mrow><annotation encoding="application/x-tex">V=-0.60</annotation></semantics></math><span class="linear">V = −0.60</span></span>. Neutral (0.26) beats the strongest negative class (0.20), so <span class="formula"><math><semantics><mrow><mi>M</mi><mo>=</mo><mn>0.20</mn><mo>−</mo><mn>0.26</mn><mo>=</mo><mo>−</mo><mn>0.06</mn></mrow><annotation encoding="application/x-tex">M=0.20-0.26=-0.06</annotation></semantics></math><span class="linear">M = 0.20 − 0.26 = −0.06</span></span>. The label is <b>Other</b>.</p>
+          </section>
+
+          <section class="method-step">
+            <h3><span>3</span> Measure Negative time in a rolling window</h3>
+            <div class="window-math">
+              <div>
+                <p>At capture time <span class="formula"><math><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math><span class="linear">t</span></span>, look back <span class="formula"><math><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math><span class="linear">W</span></span> seconds (1–5, default 3). Reading <span class="formula"><math><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math><span class="linear">i</span></span> labels the time until the next valid capture. Its weight <span class="formula"><math><semantics><mrow><mi mathvariant="normal">Δ</mi><msub><mi>t</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\Delta t_i</annotation></semantics></math><span class="linear">Δtᵢ</span></span> is the duration inside <span class="formula"><math><semantics><mrow><mo stretchy="false">[</mo><mi>t</mi><mo>−</mo><mi>W</mi><mo separator="true">,</mo><mi>t</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">[t-W,t)</annotation></semantics></math><span class="linear">[t − W, t)</span></span>.</p>
+                <div class="formula-pair share"><span class="formula"><math><semantics><mrow><mi>R</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mstyle displaystyle="true"><mfrac><mrow><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>b</mi><mi>i</mi></msub><mtext> </mtext><mi mathvariant="normal">Δ</mi><msub><mi>t</mi><mi>i</mi></msub></mrow><mi>W</mi></mfrac></mstyle></mrow><annotation encoding="application/x-tex">R(t)=\dfrac{\sum_i b_i\,\Delta t_i}{W}</annotation></semantics></math><span class="linear">R(t) = sum of (bᵢ × Δtᵢ) / W</span></span></div>
+                <p>Divide Negative seconds by the window length. A cue requires full coverage <span class="formula"><math><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><mi mathvariant="normal">Δ</mi><msub><mi>t</mi><mi>i</mi></msub><mo>=</mo><mi>W</mi></mrow><annotation encoding="application/x-tex">\sum_i\Delta t_i=W</annotation></semantics></math><span class="linear">Σᵢ Δtᵢ = W</span></span> and <span class="formula"><math><semantics><mrow><mi>R</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>&gt;</mo><mn>0.50</mn></mrow><annotation encoding="application/x-tex">R(t)&gt;0.50</annotation></semantics></math><span class="linear">R(t) &gt; 0.50</span></span>. A tie never triggers a cue.</p>
+              </div>
+              <figure class="time-comparison">
+                <figcaption>Crossing · Six 0.5 s intervals per window</figcaption>
+                <div class="comparison-legend"><span><i>1</i> Negative</span><span><i>0</i> Other</span></div>
+                <div class="window-pair">
+                  <b>3.0 s</b>
+                  <div class="segments" role="img" aria-label="From 0 to 3 seconds. Other, Other, Negative, Negative, Other, Negative.">
+                    <i>0</i><i>0</i><i class="neg">1</i><i class="neg">1</i><i>0</i><i class="neg">1</i><i></i>
+                  </div>
+                  <span><span class="formula"><math><semantics><mrow><mstyle displaystyle="true"><mfrac><mn>1.5</mn><mn>3</mn></mfrac></mstyle><mo>=</mo><mn>50</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">\dfrac{1.5}{3}=50\%</annotation></semantics></math><span class="linear">1.5 / 3 = 50%</span></span></span><b>No cue</b>
+                </div>
+                <div class="window-pair">
+                  <b>3.5 s</b>
+                  <div class="segments" role="img" aria-label="From 0.5 to 3.5 seconds. Other, Negative, Negative, Other, Negative, Negative.">
+                    <i></i><i>0</i><i class="neg">1</i><i class="neg">1</i><i>0</i><i class="neg">1</i><i class="neg">1</i>
+                  </div>
+                  <span><span class="formula"><math><semantics><mrow><mstyle displaystyle="true"><mfrac><mn>2</mn><mn>3</mn></mfrac></mstyle><mo>≈</mo><mn>67</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">\dfrac{2}{3}\approx 67\%</annotation></semantics></math><span class="linear">2 / 3 ≈ 67%</span></span></span><strong>Cue</strong>
+                </div>
+                <p>One Other interval drops out. Since the 3.0 s reading passed all three tests, the full 0.5 s from 3.0 to 3.5 counts as Negative.</p>
+              </figure>
+            </div>
+            <p class="coverage"><b>Missing data.</b> The camera aims for 3 readings/s. Missing or invalid readings, repeated or reversed timestamps, and gaps or sample ages over 750 ms clear the window and cancel pending cues. Unknown time counts toward neither label. A new full window is required.</p>
+          </section>
+
+          <section class="method-step">
+            <h3><span>4</span> Queue the next sentence</h3>
+            <p>The first majority queues the selected settings for the next sentence still unlocked when the result arrives. Each later sentence locks 200 ms before it starts.</p>
+            <p>In Crossing the cue arrives at <b>3.5 s</b> during sentence 2, which finishes unchanged. <strong>Sentence 3</strong> locks at 4.644 s and starts at 4.844 s.</p>
+            <p class="cue-life">A cue survives a dip below 50% and expires 3 s after arrival. If scheduling runs over 65 ms late, the original plays and the unexpired cue can move forward. With no sentence left, the cue ends. After use or expiry, full windows must stay at or below 50% for 1 s before a new majority can trigger.</p>
+          </section>
+
+          <p class="qualification"><b>Experimental thresholds.</b> These provisional cutoffs have no scientific validation. DeepFace expression scores cannot establish how someone feels. There is no established conversion to iMotions AFFDEX.</p>
+          <div class="method-actions">
+            <button type="button" id="inspect-scores" aria-expanded="false" aria-controls="score-inspector">Inspect timeline values</button>
+            <button type="button" id="close-scores">Back to demo ↑</button>
           </div>
-          <div class="decisions">
-            <section>
-              <h3>How much time is negative?</h3>
-              <p id="window-equation"></p>
-              <p>Each reading labels the time up to the next valid capture. Clip the oldest interval at the left edge. Divide negative seconds by the <b>full 1–5 s window</b>. A partial window or exactly 50% cannot trigger.</p>
-              <p>Crossing samples every 0.5 s. The camera and other examples target 3 samples/s. Missing or invalid input, repeated or reversed time, or a gap or sample age over 750 ms clears the window and any pending cue. Unknown time never counts as Other. Refill the window to start again.</p>
-            </section>
-            <section>
-              <h3>Which sentence changes?</h3>
-              <p>The first full window <b>over 50%</b> queues your settings for the next sentence still open at result arrival. Choices lock at the start of the 200 ms pause before speech.</p>
-              <p>A cue survives valid dips for up to 3 s from arrival. A callback over 65 ms late keeps the original and moves the same unexpired cue forward. With no sentence left, nothing changes. After use or expiry, full windows must stay at or below half for 1 s before a new majority can trigger.</p>
-            </section>
+          <div id="score-inspector" hidden>
+            <p id="window-equation"></p>
+            <div class="score-sheet" tabindex="0" role="region" aria-label="Synthetic calculation examples">
+              <table>
+                <caption id="score-caption">Synthetic scores</caption>
+                <thead><tr><th scope="col">Sample</th><th scope="col">Angry</th><th scope="col">Disgust</th><th scope="col">Fear</th><th scope="col">Happy</th><th scope="col">Sad</th><th scope="col">Surprise</th><th scope="col">Neutral</th><th scope="col">N</th><th scope="col">V</th><th scope="col">Margin M</th><th scope="col">Result</th></tr></thead>
+                <tbody id="score-rows"></tbody>
+              </table>
+            </div>
           </div>
-          <p class="qualification">Prototype expression proxy only. It does not measure feelings or reproduce iMotions AFFDEX. The thresholds are unvalidated.</p>
-        </div>
+        </section>
       </details>
       <div class="lesson-head">
         <div class="lesson-playback">
