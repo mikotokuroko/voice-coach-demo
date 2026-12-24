@@ -10,19 +10,31 @@ const Valence = (() => {
     cutoff: -0.50, minNegative: 0.65, minLead: 0.05
   });
 
-  function score(values, cfg = settings) {
+  // Report components for the synthetic worked example. The gate keeps
+  // only V and the binary decision, never the component scores.
+  function breakdown(values, cfg = settings) {
     if (!Array.isArray(values) || values.length !== labels.length ||
         !Array.from(values).every(x => Number.isFinite(x) && x >= 0 && x <= 1)) return null;
     const sum = values.reduce((a, b) => a + b, 0);
-    if (!Number.isFinite(sum) || Math.abs(sum - 1) > .005) return null;
-    const [angry, disgust, fear, happy, sad, surprise, neutral] = values.map(x => x / sum);
+    if (!Number.isFinite(sum) || Math.abs(sum - 1) > .005 + Number.EPSILON) return null;
+    const normalized = values.map(x => x / sum);
+    const [angry, disgust, fear, happy, sad, surprise, neutral] = normalized;
     const mass = angry + disgust + fear + sad;
     const value = happy - mass;
-    const lead = Math.max(angry, disgust, fear, sad) - Math.max(happy, neutral, surprise);
+    const topNegative = Math.max(angry, disgust, fear, sad);
+    const topOther = Math.max(happy, neutral, surprise);
+    const lead = topNegative - topOther;
     // Allow mixed negative labels. An ambiguous or neutral/surprise leader
     // vetoes a negative cue, even when the four-label sum is large.
-    const negative = value <= cfg.cutoff && mass >= cfg.minNegative && lead >= cfg.minLead;
-    return { value, negative };
+    // A decimal tie such as .30 - .25 must pass an inclusive .05 cutoff.
+    const eps = 4 * Number.EPSILON;
+    const negative = value <= cfg.cutoff + eps && mass >= cfg.minNegative - eps && lead >= cfg.minLead - eps;
+    return { normalized, mass, positive: happy, topNegative, topOther, lead, value, negative };
+  }
+
+  function score(values, cfg = settings) {
+    const parts = breakdown(values, cfg);
+    return parts && { value: parts.value, negative: parts.negative };
   }
 
   // Only intervals between two valid captures count. Assign each closed
@@ -177,7 +189,7 @@ const Valence = (() => {
   // Rebuild the deterministic example up to a seek position. Replay the
   // actual measurements and audio locks in timestamp order. No future
   // observation or decision is allowed to leak into the inspected window.
-  function restoreExample(pattern, at, locks, cfg = settings) {
+  function restoreExample(pattern, at, locks, cfg = settings, onApplied) {
     if (!Number.isFinite(at) || at < 0) throw new RangeError('Invalid seek time');
     const trial = createTrial(locks, cfg);
     const period = examplePeriod(pattern);
@@ -188,7 +200,10 @@ const Valence = (() => {
       const lock = locks[next - 2] ?? Infinity;
       if (Math.min(sample, lock) > at) break;
       if (lock <= sample) {
-        if (trial.commit(next, lock, lock)) delivered.push(next);
+        if (trial.commit(next, lock, lock)) {
+          delivered.push(next);
+          onApplied?.(next); // A speed edit can move later locks.
+        }
         next++;
         events.push({ at: lock, state: trial.read(lock) });
       } else {
@@ -199,6 +214,6 @@ const Valence = (() => {
     return { trial, next, tick, delivered, events };
   }
 
-  return { labels, settings, score, createGate, createTrial, examplePeriod, example, restoreExample };
+  return { labels, settings, breakdown, score, createGate, createTrial, examplePeriod, example, restoreExample };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Valence;

@@ -23,23 +23,78 @@ const WindowView = (() => {
     return n + '%';
   }
 
-  function sequence(heading, origin, note, target, pitch) {
+  // The two opening snapshots use the same completed intervals as playback,
+  // including a fractional left edge. No drawing is used to drive the gate.
+  function snapshots(events, windowMs) {
+    const samples = events.filter(e => e.captured != null);
+    let index = samples.findIndex(e => e.state.majority);
+    if (index < 0) index = samples.findIndex(e => e.state.full) + 1;
+    const pair = samples.slice(index - 1, index + 1);
+    const left = Math.max(0, pair[0].captured - windowMs);
+    const right = pair[1].captured + 2 * samples[1].captured;
+    const position = ms => 3 + 444 * (ms - left) / (right - left);
+    const rows = el('snapshots').children;
+    for (const [i, { captured, state }] of pair.entries()) {
+      const [jump, svg, result] = rows[i].children;
+      const start = captured - state.observedMs;
+      const decision = !state.full ? 'Filling' : state.outcome === 'no-next' ?
+        'Too late' : state.pending ? 'Cue' : 'No cue';
+      const label = (state.full ? percent(state) : time(state.observedMs) + ' s') + ' · ' + decision;
+      result.textContent = label;
+      result.classList.toggle('result-yes', !!state.pending);
+      jump.dataset.at = captured;
+      jump.textContent = time(captured) + ' s';
+      jump.title = 'Inspect ' + label + ' at ' + jump.textContent;
+      jump.setAttribute('aria-label', jump.title);
+      svg.replaceChildren();
+      function rect(from, to, kind) {
+        const block = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        const outline = kind === 'snapshot-outline';
+        block.setAttribute('class', kind);
+        block.setAttribute('x', position(from));
+        block.setAttribute('y', outline ? 2 : 5);
+        block.setAttribute('width', position(to) - position(from));
+        block.setAttribute('height', outline ? 28 : 22);
+        block.setAttribute('rx', outline ? 6 : 4);
+        svg.append(block);
+      }
+      for (const sample of samples) {
+        const last = sample.state.intervals.at(-1);
+        if (!last || sample.captured <= left || sample.captured - last.length >= right) continue;
+        const a = Math.max(left, sample.captured - last.length);
+        const b = Math.min(right, sample.captured);
+        const kind = last.negative ? 'negative' : 'other';
+        if (a < start) rect(a, Math.min(start, b), kind + ' dim');
+        if (b > start && a < captured) rect(Math.max(start, a), Math.min(b, captured), kind);
+        if (b > captured) rect(Math.max(a, captured), b, kind + ' dim');
+      }
+      rect(start, captured, 'snapshot-outline');
+    }
+    return pair;
+  }
+
+  function sequence(heading, origin, note, target, detail) {
     el('cue-heading').textContent = heading;
     el('cue-origin').textContent = origin;
     el('origin-note').textContent = note;
     el('cue-target').textContent = target;
-    el('guide-pitch').textContent = pitch;
+    el('guide-pitch').textContent = detail;
   }
 
-  function reset(pitch) {
+  function reset(detail) {
     config = cue = applied = previous = outcome = null;
     part = 0;
     panel.classList.remove('tracking', 'has-cue');
     el('moving-window').hidden = el('threshold-meter').hidden = true;
     marks.replaceChildren();
     blocks.replaceChildren();
-    sequence('If more than half is negative, send a cue', 'Current sentence',
-      'Finishes unchanged', 'Next available sentence', 'Same words · ' + pitch);
+    sequence('Cue only above 50% negative time', 'Current sentence',
+      'Finishes unchanged', 'Next available sentence', detail);
+  }
+
+  function noTarget(late) {
+    sequence('Cue only above 50% negative time', late ? 'Sentence 4' : 'All sentences',
+      late ? 'Already locked' : 'No majority', late ? 'No sentence left' : 'No cue', 'Original voice');
   }
 
   function explain(done = false) {
@@ -50,17 +105,17 @@ const WindowView = (() => {
       const paused = panel.dataset.phase === 'paused';
       sequence(status, done ? 'All sentences' : sentence(part || 1),
         done ? 'Finished' : paused ? 'Paused' : 'Playing', !done && part < config.starts.length && outcome === 'waiting' ?
-          'Next sentence' : 'No pitch change', 'Original pitch');
+          'Next sentence' : 'No change', 'Original voice');
       return;
     }
     const { heading, source, note, target } = cue;
     if (!target) {
-      sequence(heading, source, note, 'No sentence left', 'No pitch change');
+      sequence(heading, source, note, 'No sentence left', 'No change');
       return;
     }
     const playing = part === target && !done && panel.dataset.phase !== 'paused';
-    const phase = part < target ? 'Queued · ' : playing ? 'Playing · ' : '';
-    sequence(heading, source, note, sentence(target), phase + config.pitch);
+    const phase = part < target ? (cue === applied ? 'Locked · ' : 'Queued · ') : playing ? 'Playing · ' : '';
+    sequence(heading, source, note, sentence(target), phase + config.detail);
   }
 
   function windowAt(end, length) {
@@ -99,6 +154,8 @@ const WindowView = (() => {
       blocks.replaceChildren();
     } else {
       const block = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      block.dataset.start = end - interval.length;
+      block.dataset.end = end;
       block.setAttribute('x', x(end - interval.length));
       block.setAttribute('width', x(end) - x(end - interval.length));
       block.setAttribute('y', 7);
@@ -127,12 +184,13 @@ const WindowView = (() => {
     const from = previous && !previous.majority ? percent(previous) + ' → ' : '';
     const marker = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     marker.setAttribute('d', 'M-10 0H10L0 8Z M0 7V38');
+    marker.dataset.at = position;
     marker.setAttribute('transform', 'translate(' + x(position) + ' 0)');
     marks.append(marker);
     return {
       heading: 'Cue at ' + time(position) + ' s · ' + from + percent(state),
       source: gap ? 'After sentence ' + n : sentence(n),
-      note: gap ? 'Next pitch locked' : 'Keeps its pitch',
+      note: gap ? 'Next choice locked' : 'Finishes unchanged',
       target: state.pending, marker
     };
   }
@@ -164,6 +222,24 @@ const WindowView = (() => {
     }
   }
 
+  // A live pace edit can shorten or lengthen the rest of the lesson.
+  // Reproject existing evidence without changing a single capture time.
+  function resize(duration) {
+    if (!config || config.duration === duration) return;
+    const ratio = config.duration / duration;
+    config.duration = duration;
+    for (const block of blocks.children) {
+      block.setAttribute('x', x(+block.dataset.start));
+      block.setAttribute('width', x(+block.dataset.end) - x(+block.dataset.start));
+    }
+    for (const marker of marks.children) {
+      marker.setAttribute('transform', 'translate(' + x(+marker.dataset.at) + ' 0)');
+    }
+    for (const rect of [clip, outline]) {
+      for (const attr of ['x', 'width']) rect.setAttribute(attr, rect.getAttribute(attr) * ratio);
+    }
+  }
+
   function frame(elapsed, current, force = false) {
     if (!config) return;
     cursor.setAttribute('transform', 'translate(' + x(elapsed) + ' 0)');
@@ -179,5 +255,5 @@ const WindowView = (() => {
     explain(true);
   }
 
-  return { reset, start, reading, frame, finish, percent };
+  return { reset, start, reading, frame, finish, percent, snapshots, resize, noTarget };
 })();

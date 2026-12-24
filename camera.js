@@ -86,7 +86,7 @@ function analyzeNext(s) {
 
 function prepareEngine(s) {
   return new Promise((resolve, reject) => {
-    const worker = s.worker = new Worker('engine/detect.js?v=9');
+    const worker = s.worker = new Worker('engine/detect.js?v=14');
     worker.onerror = event => {
       event.preventDefault();
       if (s === session) endCamera(s, s.stream ? inferenceError : setupError);
@@ -160,11 +160,13 @@ async function beginCamera() {
   lesson.setup('Starting camera…');
   video.muted = true;
   video.srcObject = stream;
+  // WebKit can defer play() indefinitely while the preview is hidden.
+  // A failure still releases the stream and hides the element in endCamera.
+  video.hidden = false;
   try { await video.play(); }
   catch { return endCamera(s, videoError); }
   if (s !== session) return;
   clearTimeout(s.watch);
-  video.hidden = false;
   s.canvas = document.createElement('canvas');
   s.pen = s.canvas.getContext('2d', {willReadFrequently:true, alpha:false});
   lesson.connect(receive => subscribe(s, receive));

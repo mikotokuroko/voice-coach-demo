@@ -1,6 +1,6 @@
 'use strict';
 
-// One fixed four-sentence script. Each gap is 200 ms in every condition.
+// Four scripted sentences. Every gap stays 200 ms, even at a different speed.
 // The scheduled original is the fallback for each sentence independently.
 const lesson = (() => {
   const el = id => document.getElementById(id);
@@ -16,6 +16,12 @@ const lesson = (() => {
   const samples = [...el('audition').querySelectorAll('button')];
   const duration = el('hold-duration');
   const pitch = el('pitch-change');
+  const speed = el('speed-change');
+  const volume = el('volume-change');
+  const wording = el('word-change-mode');
+  const sampleLine = el('sample-sentence');
+  const neutral = el('neutral-settings');
+  const inputs = [duration, pitch, speed, volume, wording];
   const { settings: cfg } = Valence;
   const intro = pitchTrial.sceneFor('mirrors');
   const last = pitchTrial.sceneFor('blind-spot');
@@ -24,55 +30,89 @@ const lesson = (() => {
   const follow = intro.frames + gap;
   const starts = [0, intro.split, follow, follow + last.split];
   const ends = [intro.endFirst, intro.frames, follow + last.endFirst, follow + last.frames];
-  const locks = ends.slice(0, 3).map(frame => frame * 1000 / rate);
   const lengths = ends.map((end, i) => (end - starts[i]) / rate);
-  const shiftFrames = ends[3] - starts[1];
-  const timing = {
-    duration: ends[3] * 1000 / rate,
-    starts: starts.map(frame => frame * 1000 / rate),
-    ends: ends.map(frame => frame * 1000 / rate)
-  };
-
-  // Median voiced F0 in the rendered files for sentences 2, 3 and 4.
-  const hz = [[185,189,181], [197,201,193], [208,213,204], [219,225,216],
-    [232,239,229], [246,254,242], [261,268,257]];
-  slider.max = timing.duration;
+  const sourceStarts = starts.map(frame => frame * 1000 / rate);
+  const sourceEnds = ends.map(frame => frame * 1000 / rate);
+  const text = [intro.first, intro.second, last.first, last.second];
+  const wordOffsets = starts.map((frame, i) => frame - i * gap);
+  const wordFrames = ends.at(-1) - 3 * gap;
+  const shiftFrames = ends.at(-1) - starts[1];
   const hint = 'Drag the timeline to pause and inspect a window.';
-  let windowMs = cfg.windowMs, shift = 2;
-  let camera = null, active = null, finished = null, ctx = null, buffers = null, loading = null;
-  [intro.first, intro.second, last.first, last.second].forEach((text, i) => {
-    lines[i].querySelector('.words').textContent = text;
-  });
+  let windowMs = cfg.windowMs;
+  let voice = { ...Delivery.original, pitch: 2 };
+  let camera = null, active = null, finished = null, ctx = null, loading = null;
+  let timing, horizon;
+  const buffers = new Map();
+  const timeline = () => Delivery.timeline(sourceStarts, sourceEnds, voice.speed);
+  const signed = n => (n > 0 ? '+' : '') + String(n).replace('-', '−');
+  const units = n => signed(n) + (n === 1 ? ' semitone' : ' semitones');
+  const pace = n => n.toFixed(2) + '×';
+  const level = n => signed(n) + ' dB';
+  const seconds = () => (windowMs / 1000).toFixed(1);
+  const time = ms => Number((ms / 1000).toFixed(3)).toString();
+  const lineIndex = () => Number(sampleLine.value) - 1;
 
-  function seconds() { return (windowMs / 1000).toFixed(1); }
-  function units(n) { return (n ? '+' : '') + n + (n === 1 ? ' semitone' : ' semitones'); }
-  function displaySettings() {
-    duration.value = seconds();
-    duration.setAttribute('aria-valuetext', seconds() + (windowMs === 1000 ? ' second' : ' seconds'));
-    el('hold-value').value = seconds() + ' s';
-    el('run-bar').max = windowMs;
-    pitch.value = String(shift);
-    pitch.setAttribute('aria-valuetext', units(shift).replace('+', 'plus '));
-    el('pitch-value').value = units(shift);
-    samples[1].textContent = units(shift);
-    el('guide-window').textContent = windowMs / 1000 + (windowMs === 1000 ? ' second' : ' seconds');
+  function summary(short = false) {
+    const list = [];
+    if (voice.pitch) list.push(units(voice.pitch));
+    if (voice.speed !== 1) list.push(pace(voice.speed));
+    if (voice.db) list.push(level(voice.db));
+    if (voice.words) list.push('New words');
+    if (short && list.length > 1) return list.length + ' changes';
+    return list.join(' · ') || 'Original voice';
   }
 
-  for (const input of [duration, pitch]) {
+  function displaySettings() {
+    duration.value = seconds();
+    pitch.value = voice.pitch;
+    speed.value = Math.round(voice.speed * 100);
+    volume.value = voice.db;
+    wording.value = voice.words ? 'replace' : 'original';
+    duration.setAttribute('aria-valuetext', seconds() + (windowMs === 1000 ? ' second' : ' seconds'));
+    pitch.setAttribute('aria-valuetext', units(voice.pitch).replace('+', 'plus '));
+    speed.setAttribute('aria-valuetext', speed.value + ' percent of original speed');
+    volume.setAttribute('aria-valuetext', signed(voice.db) + ' decibels');
+    el('hold-value').value = seconds() + ' s';
+    el('pitch-value').value = units(voice.pitch);
+    el('speed-value').value = pace(voice.speed);
+    el('volume-value').value = level(voice.db);
+    el('run-bar').max = windowMs;
+    el('guide-window').textContent = windowMs / 1000 + (windowMs === 1000 ? ' second' : ' seconds');
+    const [from, to] = Delivery.changes[lineIndex()];
+    el('word-example').textContent = (voice.words ? 'Word swap' : 'Try replacing') +
+      ' “' + from + '” ' + (voice.words ? '→' : 'with') + ' “' + to + '”.' +
+      (lineIndex() === 0 ? ' Sentence 1 is preview-only.' : '');
+  }
+
+  for (const input of inputs) {
     input.addEventListener('input', () => {
       if (active || input.disabled) return displaySettings();
       windowMs = Math.round(duration.valueAsNumber * 1000);
-      shift = pitch.valueAsNumber;
+      voice = { pitch: pitch.valueAsNumber, speed: speed.valueAsNumber / 100,
+        db: volume.valueAsNumber, words: wording.value === 'replace' };
       displaySettings();
-      reset();
+      reset(input === duration);
     });
   }
+  neutral.addEventListener('click', () => {
+    if (active) return;
+    voice = Delivery.original;
+    displaySettings();
+    reset();
+  });
+  sampleLine.addEventListener('change', () => {
+    if (active) return;
+    displaySettings();
+    controls();
+  });
   displaySettings();
 
   function controls(mode = '') {
     const locked = !!mode;
-    duration.disabled = pitch.disabled = locked;
-    el('hold-lock').hidden = el('pitch-lock').hidden = !locked;
+    for (const input of inputs) input.disabled = locked;
+    neutral.disabled = locked || !Delivery.changed(voice);
+    sampleLine.disabled = locked;
+    el('settings-lock').hidden = !locked;
     const transport = mode === 'lesson' || mode === 'paused';
     play.disabled = locked && !transport;
     play.classList.toggle('running', mode === 'lesson');
@@ -81,35 +121,86 @@ const lesson = (() => {
     resetButton.hidden = !transport && mode !== 'loading';
     clock.hidden = !transport;
     slider.disabled = mode === 'loading';
-    for (const jump of panel.querySelectorAll('.jump')) jump.disabled = locked;
+    for (const jump of panel.querySelectorAll('.jump')) jump.disabled = locked || !!camera;
     play.setAttribute('aria-label', play.title);
     patterns.disabled = locked;
     for (const button of samples) {
       const playing = mode === button.id;
       button.classList.toggle('running', playing);
       button.disabled = transport || mode === 'setup' || mode === 'loading';
-      button.setAttribute('aria-label', (playing ? 'Stop' : 'Play') + ' sentence 3, ' + button.textContent);
+      button.setAttribute('aria-label', (playing ? 'Stop' : 'Play') + ' sentence ' + sampleLine.value +
+        ', ' + button.textContent + (button === samples[1] ? ', ' + summary() : ''));
     }
   }
 
-  // Forecast only the selected synthetic example. Never prime the live
-  // gate or use this preview to select any of the scheduled audio.
-  function previewHint() {
+  // Forecast just the synthetic illustration and scrub scale. Start playback
+  // with a fresh gate and a schedule of originals, including in camera mode.
+  function preview(followTarget) {
+    timing = timeline();
+    horizon = timing.duration;
     if (camera) return 'Play again to use the camera.';
-    const gate = Valence.createGate({ ...cfg, windowMs });
-    const period = Valence.examplePeriod(patterns.value);
-    for (let tick = 0; tick * period < locks.at(-1); tick++) {
-      const t = tick * period;
-      if (!gate.observe(Valence.example(patterns.value, tick), t, t).majority) continue;
-      const next = locks.findIndex(lock => lock > t) + 2;
-      if (patterns.value === 'crossing' && windowMs === cfg.windowMs && shift) {
-        return 'Press play or click a time to inspect the change on sentence ' + next + '.';
-      }
-      return shift ? 'Play to hear the pitch rise on sentence ' + next + '.'
-        : 'Watch for the cue on sentence ' + next + '. Pitch stays unchanged.';
+    const plan = timeline();
+    const trace = Valence.restoreExample(patterns.value, sourceEnds.at(-1) / .8, plan.locks,
+      { ...cfg, windowMs }, plan.apply);
+    horizon = plan.duration;
+    const forecast = trace.events.filter(e => e.at <= horizon);
+    const pair = WindowView.snapshots(forecast, windowMs);
+    el('window-equation').textContent = pair.map(({ captured, state }) =>
+      'At ' + (captured / 1000).toFixed(1) + ' s, ' + equation(state)).join('. ') + '.';
+    const target = trace.delivered[0];
+    if (followTarget && target) {
+      sampleLine.value = target;
+      displaySettings();
     }
-    return patterns.value === 'last' ? 'Play to see a cue arrive too late to change the pitch.'
-      : 'Play to hear all four sentences at their original pitch.';
+    if (!target) WindowView.noTarget(forecast.some(e => e.state.outcome === 'no-next'));
+    if (target) return Delivery.changed(voice) ?
+      'Press play or choose a time to inspect sentence ' + target + '.' :
+      'Watch for the cue on sentence ' + target + '. All settings are neutral.';
+    return forecast.some(e => e.state.outcome === 'no-next') ? 'The cue arrives after the last choice.' :
+      'Play to hear all four sentences unchanged.';
+  }
+
+  function equation(state) {
+    if (!state.full) return time(state.observedMs) + ' of ' + seconds() + ' s observed';
+    const exact = Math.abs(state.share * 100 - Math.round(state.share * 100)) < 1e-9;
+    return time(state.negativeMs) + ' s ÷ ' + seconds() + (exact ? ' s = ' : ' s ≈ ') + WindowView.percent(state);
+  }
+
+  // Only deterministic examples are expanded into score vectors here.
+  // Never store camera output in the table or reconstruct it during review.
+  function math(state) {
+    const tick = !camera && state?.intervals.length ? active?.tick : null;
+    const inspect = tick > 0;
+    const period = Valence.examplePeriod(patterns.value);
+    const edge = n => period === 500 ? (n / 2).toFixed(1) : time(n * period);
+    // A delayed animation frame can skip a 3 Hz tick within the 750 ms
+    // validity limit. Use the measured interval's actual left-hand sample.
+    const first = inspect ? tick - Math.round(state.intervals.at(-1).length / period) : null;
+    const label = inspect ? edge(first) + '–' + edge(tick) + ' s' : 'Example';
+    const vector = inspect ? Valence.example(patterns.value, first) : Valence.example('crossing', 6);
+    const number = n => n.toFixed(2).replace('-', '−').replace('−0.00', '0.00');
+    function row(name, values) {
+      const result = Valence.breakdown(values);
+      const tr = document.createElement('tr');
+      const names = [name, ...result.normalized.map(x => Math.round(x * 100) + '%'),
+        number(result.mass), number(result.value), number(result.lead), result.negative ? 'Negative' : 'Other'];
+      names.forEach((value, i) => {
+        const cell = document.createElement(i === 0 ? 'th' : 'td');
+        if (!i) cell.scope = 'row';
+        cell.textContent = value;
+        tr.append(cell);
+      });
+      tr.classList.toggle('negative', result.negative);
+      return tr;
+    }
+    el('score-rows').replaceChildren(row(label, vector),
+      row('Lead fails', [.20, .16, .15, .05, .14, .04, .26]));
+    el('score-caption').textContent = inspect ?
+      'Synthetic scores · The first row labels the last closed interval. The meter shows the newest reading.' :
+      'Synthetic scores · At 3.0 s in Crossing, 0.06 − 0.83 = −0.77 and 0.28 − 0.08 = 0.20.';
+    el('window-equation').textContent = state ? equation(state) + (!state.full ? ' · No decision yet' :
+      state.majority ? ' · Negative majority' : ' · No majority') :
+      'Waiting for the first two valid readings to close an interval.';
   }
 
   function drawTrace(intervals) {
@@ -128,7 +219,11 @@ const lesson = (() => {
   }
 
   function meter(state, message) {
+    math(state);
     const value = state?.value;
+    const label = el('sample-class');
+    label.textContent = value == null ? '' : state.negative ? 'Negative' : 'Other';
+    label.classList.toggle('negative', !!state?.negative);
     el('valence-score').textContent = value == null ? '—' :
       (Math.abs(value) < .005 ? '0.00' : value.toFixed(2).replace('-', '−'));
     const ms = state?.negativeMs ?? 0;
@@ -146,27 +241,33 @@ const lesson = (() => {
   function transcript(delivered = [], pending = null) {
     panel.dataset.queued = pending || '';
     panel.dataset.cued = delivered.join(',');
-    panel.dataset.raised = String(!!shift && delivered.length > 0);
+    panel.dataset.raised = String(!!voice.pitch && delivered.length > 0);
     lines.forEach((line, i) => {
       const cued = delivered.includes(i + 1);
       const queued = pending === i + 1;
-      const original = i === 0 ? intro.firstHz : hz[0][i - 1];
+      const adapted = cued && Delivery.changed(voice);
+      const [from, to] = Delivery.changes[i];
+      const original = Delivery.frequency(i, Delivery.original);
+      const next = Delivery.frequency(i, voice);
       line.classList.toggle('queued', queued);
       line.classList.toggle('cued', cued);
-      line.classList.toggle('changed', cued && shift > 0);
-      line.querySelector('.reading-hz').textContent = queued ? 'Queued' :
-        cued && shift ? original + ' → ' + hz[shift][i - 1] + ' Hz' : original + ' Hz';
+      line.classList.toggle('changed', adapted);
+      line.querySelector('.words').textContent = adapted && voice.words ? text[i].replace(from, to) : text[i];
+      const badge = line.querySelector('.reading-hz');
+      badge.textContent = queued ? 'Queued' : adapted && voice.pitch ? original + ' → ' + next + ' Hz' :
+        adapted ? summary(true) : original + ' Hz';
+      badge.title = adapted ? summary() + ' · Source pitch ' + next + ' Hz' : '';
     });
   }
 
   function describe(job, state) {
-    const summary = job.delivered.length ? 'Sentence' + (job.delivered.length > 1 ? 's ' : ' ') +
-      job.delivered.join(' and ') + ' · ' + (shift ? units(shift) : 'original pitch (0)') : '';
-    if (state.pending) return 'Sentence ' + state.pending + ' queued · ' + units(shift);
+    const applied = job.delivered.length ? 'Sentence' + (job.delivered.length > 1 ? 's ' : ' ') +
+      job.delivered.join(' and ') + ' · ' + summary() : '';
+    if (state.pending) return 'Sentence ' + state.pending + ' queued · ' + summary();
     if (state.outcome === 'no-next') return 'No sentence left. This cue ends here.';
-    if (state.outcome === 'expired') return 'Cue expired. Original pitch retained.';
+    if (state.outcome === 'expired') return 'Cue expired. Original voice retained.';
     if (state.outcome === 'cancelled') return 'Signal reset. Pending change cancelled.';
-    return summary || (job.complete ? 'All sentences stayed at their original pitch.' :
+    return applied || (job.complete ? 'All sentences stayed unchanged.' :
       camera ? 'Watching the live signal.' : hint);
   }
 
@@ -190,15 +291,17 @@ const lesson = (() => {
     job.hadReading = state.value !== null;
   }
 
-  function reset() {
+  function reset(followTarget = false) {
     finished = null;
-    panel.classList.toggle('shortcuts', !camera && patterns.value === 'crossing' && windowMs === 3000);
-    WindowView.reset(shift ? units(shift) : 'same pitch');
+    panel.classList.toggle('shortcuts', !camera && patterns.value === 'crossing' && windowMs === cfg.windowMs);
+    WindowView.reset(summary(true));
     panel.dataset.phase = 'ready';
     panel.dataset.speaking = '';
     meter(null, 'Ready');
     transcript();
-    status.textContent = previewHint();
+    status.textContent = preview(followTarget);
+    slider.max = horizon;
+    setTime(0);
     controls();
   }
 
@@ -237,6 +340,7 @@ const lesson = (() => {
     job.complete = true;
     finished = job;
     job.limit = timing.duration;
+    setHorizon(timing.duration);
     setTime(timing.duration);
     WindowView.finish();
     const outcome = job.replaying ? job.history.at(-1)?.state.outcome : job.outcome;
@@ -246,9 +350,10 @@ const lesson = (() => {
   function hide() {
     stop();
     finished = null;
-    WindowView.reset(shift ? units(shift) : 'same pitch');
+    WindowView.reset(summary(true));
     loading?.abort();
-    loading = buffers = camera = null;
+    buffers.clear();
+    loading = camera = null;
     if (ctx) ctx.close().catch(() => {});
     ctx = null;
     panel.hidden = true;
@@ -258,7 +363,7 @@ const lesson = (() => {
     panel.hidden = false;
     panel.dataset.mode = 'synthetic';
     el('input-kind').textContent = 'Example';
-    el('signals').hidden = el('audition').hidden = false;
+    el('signals').hidden = el('audition').hidden = el('word-example').hidden = false;
     reset();
   }
 
@@ -268,8 +373,9 @@ const lesson = (() => {
     controls('setup');
     panel.dataset.mode = 'camera';
     el('input-kind').textContent = 'Live camera';
-    el('signals').hidden = el('audition').hidden = true;
+    el('signals').hidden = el('audition').hidden = el('word-example').hidden = true;
     status.textContent = text;
+    WindowView.reset(summary(true));
     meter(null, 'Camera setup');
   }
 
@@ -280,6 +386,7 @@ const lesson = (() => {
     const engine = ctx;
     const controller = loading = new AbortController();
     const load = async (path, frames) => {
+      if (buffers.has(path)) return;
       const response = await fetch('audio/' + path + '.wav?v=9', {
         mode: 'same-origin', credentials: 'omit', signal: controller.signal
       });
@@ -288,41 +395,102 @@ const lesson = (() => {
       if (clip.numberOfChannels !== 1 || Math.abs(clip.duration - frames / rate) > .001) {
         throw new Error('Unexpected audio length');
       }
-      return clip;
+      if (loading === controller && !controller.signal.aborted) buffers.set(path, clip);
     };
+    // A browser with no usable output device can leave resume() pending
+    // indefinitely. Keep the timeline usable and let the listener retry.
+    let timeout;
+    const ready = Promise.race([engine.resume(), new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Audio output unavailable')), 6000);
+    })]).finally(() => clearTimeout(timeout));
     try {
-      const [, decoded] = await Promise.all([
-        engine.resume(), buffers || Promise.all([
-          load('comparisons/' + intro.key, intro.frames),
-          load('comparisons/' + last.key, last.frames),
-          ...Array.from({ length: 6 }, (_, i) => load('valence/plus-' + (i + 1), shiftFrames))
-        ])
-      ]);
+      const requests = [ready, load('comparisons/' + intro.key, intro.frames),
+        load('comparisons/' + last.key, last.frames)];
+      const live = panel.dataset.mode === 'camera';
+      for (let n = 0; n <= 6; n++) {
+        if (n && (live || (!voice.words && n === voice.pitch))) {
+          requests.push(load('valence/plus-' + n, shiftFrames));
+        }
+        // Each word bank contains four alternatives, then (for n > 0)
+        // the raised original opening for the standalone A/B comparison.
+        if (live || (n === voice.pitch && (voice.words || (n && lineIndex() === 0)))) {
+          requests.push(load('valence/words-' + n, wordFrames + (n ? ends[0] : 0)));
+        }
+      }
+      await Promise.all(requests);
       if (loading !== controller || controller.signal.aborted) return;
       if (engine.state !== 'running') throw new Error('Audio unavailable');
-      buffers = decoded;
+    } catch (error) {
+      controller.abort();
+      throw error;
     } finally {
       if (loading === controller) loading = null;
     }
   }
 
-  // Every take is rendered offline at the same sample rate and duration.
-  // Raised files start at sentence 2. Offsets preserve every original onset.
-  function schedule(job, i, semitones, when) {
-    // A seek can land inside a word or inside a silent gap. Cut the
-    // elapsed samples from the chosen file without moving later starts.
-    const cut = job.sample ? 0 : Math.max(0, job.from / 1000 - starts[i] / rate);
-    if (cut >= lengths[i] - 1e-8) return null;
+  // Audio offsets always address a fixed recording. Onsets and lengths
+  // address the (possibly retimed) lesson. Never confuse the two on seek.
+  function take(i, selection) {
+    const { pitch, words, speed, db } = selection;
+    let buffer, frame;
+    if (words || (i === 0 && pitch)) {
+      buffer = buffers.get('valence/words-' + pitch);
+      frame = words ? wordOffsets[i] : wordFrames;
+    } else if (pitch) {
+      buffer = buffers.get('valence/plus-' + pitch);
+      frame = starts[i] - starts[1];
+    } else {
+      buffer = buffers.get('comparisons/' + (i < 2 ? intro : last).key);
+      frame = starts[i] - (i < 2 ? 0 : follow);
+    }
+    const offset = frame / rate;
+    if (speed === 1 && db === 0) return { buffer, offset, duration: lengths[i] };
+    const hz = buffer.sampleRate;
+    const input = buffer.getChannelData(0).subarray(Math.round(offset * hz), Math.round((offset + lengths[i]) * hz));
+    const pcm = Delivery.render(input, hz, selection);
+    const rendered = ctx.createBuffer(1, pcm.length, hz);
+    rendered.copyToChannel(pcm, 0);
+    return { buffer: rendered, offset: 0, duration: lengths[i] / speed };
+  }
+
+  function schedule(job, i, adapted, when) {
+    const clip = adapted ? job.takes[i] : take(i, Delivery.original);
+    const cut = job.sample ? 0 : Math.max(0, (job.from - timing.starts[i]) / 1000);
+    if (cut >= clip.duration - 1e-8) return null;
     const node = ctx.createBufferSource();
-    node.buffer = buffers[semitones ? semitones + 1 : i < 2 ? 0 : 1];
-    const offset = starts[i] - (semitones ? starts[1] : i < 2 ? 0 : follow);
+    node.buffer = clip.buffer;
     node.connect(ctx.destination);
     job.nodes.push(node);
     if (i === 3 || job.sample) node.onended = () => {
       if (active === job && !job.paused && job.nodes.includes(node)) stop(true);
     };
-    node.start(when + cut, offset / rate + cut, lengths[i] - cut);
+    node.start(when + cut, clip.offset + cut, clip.duration - cut);
     return node;
+  }
+
+  function setHorizon(ms) {
+    horizon = ms;
+    slider.max = horizon;
+    WindowView.resize(horizon);
+  }
+
+  function applyChoice(job, sentence) {
+    const i = sentence - 1;
+    job.delivered.push(sentence);
+    if (!Delivery.changed(job.voice)) return;
+    timing.apply(sentence);
+    // Retire only not-yet-spoken buffers. A rate change moves every later
+    // original as well, preserving the complete spoken take and each gap.
+    const end = job.voice.speed === 1 ? i + 1 : starts.length;
+    const retireAt = job.start + timing.starts[i] / 1000 - .05;
+    for (let k = i; k < end; k++) {
+      const prior = job.original[k];
+      const replacement = schedule(job, k, k === i, job.start + timing.starts[k] / 1000);
+      prior.onended = null;
+      prior.stop(retireAt);
+      job.original[k] = replacement;
+    }
+    if (job.voice.speed !== 1) setHorizon(timing.duration);
   }
 
   const position = job => Math.max(job.from, (ctx.currentTime - job.start) * 1000);
@@ -333,30 +501,24 @@ const lesson = (() => {
   function commitDue(job) {
     if (active !== job || job.failure || job.paused) return;
     clearTimeout(job.timer);
-    while (job.next <= 4 && position(job) >= locks[job.next - 2]) {
+    while (job.next <= 4 && position(job) >= timing.locks[job.next - 2]) {
       const sentence = job.next++;
-      const i = sentence - 1;
-      const when = job.start + starts[i] / rate;
       if (job.trial.commit(sentence, now(job), position(job), ctx.state === 'running')) {
-        if (shift) {
-          schedule(job, i, shift, when);
-          job.original[i].onended = null;
-          job.original[i].stop(when - .05);
-        }
-        job.delivered.push(sentence);
+        applyChoice(job, sentence);
       }
+      if (job.next > 4) setHorizon(timing.duration);
       const state = job.trial.read(now(job));
       if (state.value !== null || job.pending) display(job, state, state.value === null ? 'Signal lost' : '');
     }
     if (job.next <= 4) {
-      const delay = Math.max(1, locks[job.next - 2] - position(job));
+      const delay = Math.max(1, timing.locks[job.next - 2] - position(job));
       job.timer = setTimeout(() => commitDue(job), delay);
     }
   }
 
   function observe(job, values, captured, message) {
     if (active !== job || job.failure || job.paused) return;
-    if (position(job) >= locks[job.next - 2]) commitDue(job);
+    if (position(job) >= timing.locks[job.next - 2]) commitDue(job);
     const received = now(job);
     const at = position(job);
     const state = job.trial.observe(values, captured, received, at);
@@ -374,22 +536,22 @@ const lesson = (() => {
 
   function setTime(ms) {
     slider.value = ms;
-    const label = (ms >= timing.duration ? timing.duration / 1000 : Math.floor(ms / 100) / 10).toFixed(1) + ' s';
+    const label = (Math.min(ms, horizon) / 1000).toFixed(1) + ' s';
     if (clock.textContent !== label) clock.textContent = label;
-    const description = label + ' of ' + (timing.duration / 1000).toFixed(1) + ' s, ' +
+    const description = label + ' of ' + (horizon / 1000).toFixed(1) + ' s, ' +
       el('window-result').textContent + ', ' + el('cue-target').textContent;
     if (slider.getAttribute('aria-valuetext') !== description) slider.setAttribute('aria-valuetext', description);
   }
 
   function diagram() {
-    WindowView.start({ ...timing, windowMs, pitch: shift ? units(shift) : 'Original pitch',
+    WindowView.start({ starts: timing.starts, ends: timing.ends, duration: horizon, windowMs, detail: summary(true),
       countBlocks: panel.classList.contains('shortcuts') });
   }
 
   function newJob(sample = null) {
     return {
-      sample, pattern: patterns.value, period: Valence.examplePeriod(patterns.value),
-      trial: Valence.createTrial(locks, { ...cfg, windowMs }),
+      sample, voice, pattern: patterns.value, period: Valence.examplePeriod(patterns.value),
+      trial: Valence.createTrial(timing.locks, { ...cfg, windowMs }),
       nodes: [], next: 2, delivered: [], part: -1, from: 0, history: [], limit: 0
     };
   }
@@ -429,10 +591,11 @@ const lesson = (() => {
     finished = null;
     job.complete = false;
     job.paused = true;
-    const at = Math.max(0, Math.min(requested, camera ? job.limit : timing.duration));
+    const at = Math.max(0, Math.min(requested, camera ? job.limit : horizon));
     job.from = at;
     panel.dataset.phase = 'paused';
     controls('paused');
+    if (!camera) timing = timeline();
     diagram();
     if (camera) {
       job.reviewIndex = showEvents(job, job.history, at);
@@ -441,7 +604,8 @@ const lesson = (() => {
       job.hadReading = false;
       job.outcome = null;
     } else {
-      const { events, ...restored } = Valence.restoreExample(job.pattern, at, locks, { ...cfg, windowMs });
+      const { events, ...restored } = Valence.restoreExample(job.pattern, at, timing.locks,
+        { ...cfg, windowMs }, timing.apply);
       Object.assign(job, restored);
       showEvents(job, events, at);
       const state = job.trial.read(at);
@@ -457,7 +621,7 @@ const lesson = (() => {
     }
     WindowView.frame(at, job.part + 1, true);
     setTime(at);
-    const end = at >= timing.duration;
+    const end = at >= horizon;
     if (end) {
       WindowView.finish();
       play.title = 'Replay instruction';
@@ -475,6 +639,10 @@ const lesson = (() => {
       job.part = part;
       panel.dataset.phase = part === 3 ? 'target' : 'listening';
       highlight(part);
+    }
+    if (elapsed >= timing.ends[part] && panel.dataset.speaking) {
+      panel.dataset.speaking = '';
+      for (const line of lines) line.classList.remove('spoken');
     }
     if (!job.failure && ctx.currentTime >= job.start + job.from / 1000) {
       WindowView.frame(elapsed, part + 1);
@@ -516,18 +684,24 @@ const lesson = (() => {
     try {
       await prepare();
       if (active !== job) return;
+      // Prepare every eligible sentence with the same immutable selection
+      // before starting the clock. No inference result can cause a fetch.
+      job.takes ??= starts.map((_, i) => {
+        if (sample) return i === lineIndex() && sample === 'sample-selected' ? take(i, job.voice) : null;
+        return i === 0 ? null : take(i, job.voice);
+      });
       job.start = ctx.currentTime + .025 - job.from / 1000;
       if (sample) {
-        const amount = sample === 'sample-selected' ? shift : 0;
-        schedule(job, 2, amount, job.start);
+        const i = lineIndex(), selected = sample === 'sample-selected';
+        schedule(job, i, selected, job.start);
         panel.dataset.phase = 'sample';
-        highlight(2);
-        transcript(amount ? [3] : []);
-        status.textContent = 'Sentence 3 · ' + (amount ? units(amount) : 'original pitch');
+        highlight(i);
+        transcript(selected ? [i + 1] : []);
+        status.textContent = 'Sentence ' + (i + 1) + ' · ' + (selected ? summary() : 'Original voice');
         return;
       }
-      job.original = starts.map((frame, i) => schedule(job, i,
-        job.delivered.includes(i + 1) ? shift : 0, job.start + frame / rate));
+      job.original = timing.starts.map((ms, i) => schedule(job, i,
+        job.delivered.includes(i + 1), job.start + ms / 1000));
       if (!resume) diagram();
       controls('lesson');
       if (document.activeElement === document.body && (focus === play || focus === slider)) {
@@ -556,7 +730,7 @@ const lesson = (() => {
     clearTimeout(active.timer);
     el('input-kind').textContent = 'Camera stopped';
     transcript(active.delivered);
-    WindowView.reset(shift ? units(shift) : 'same pitch');
+    WindowView.reset(summary(true));
     meter(null, 'Signal lost');
     status.textContent = reason;
     return true;
@@ -576,7 +750,7 @@ const lesson = (() => {
       slider.focus({ preventScroll: true });
       return;
     }
-    if (active.from < timing.duration) return start(null, true);
+    if (active.from < horizon) return start(null, true);
     stop();
     start();
   }
@@ -599,7 +773,8 @@ const lesson = (() => {
   });
   slider.addEventListener('input', () => {
     // Tenths make the 3.0 s tie and 3.5 s crossing easy to land on.
-    inspect(Math.round(slider.valueAsNumber / 100) * 100);
+    const at = slider.valueAsNumber;
+    inspect(at >= horizon - .001 ? horizon : Math.round(at / 100) * 100);
   });
   slider.addEventListener('keydown', event => {
     const key = event.key;
@@ -614,11 +789,11 @@ const lesson = (() => {
     if (!job) return;
     const at = slider.valueAsNumber;
     const forward = key === 'ArrowRight' || key === 'ArrowUp';
-    if (key === 'Home' || key === 'End') return inspect(key === 'Home' ? 0 : timing.duration);
+    if (key === 'Home' || key === 'End') return inspect(key === 'Home' ? 0 : horizon);
     if (camera) {
       const times = job.history.filter(e => e.captured != null).map(e => e.at);
       const current = times.findLastIndex(t => t <= at + .001);
-      return inspect(forward ? times[current + 1] ?? timing.duration : times[current - 1] ?? 0);
+      return inspect(forward ? times[current + 1] ?? horizon : times[current - 1] ?? 0);
     }
     // Step from the measurement being displayed, even if pause landed
     // between captures. Left always reveals the preceding window.
@@ -634,7 +809,7 @@ const lesson = (() => {
     });
   }
   patterns.addEventListener('change', () => {
-    if (!active && !camera) reset();
+    if (!active && !camera) reset(true);
   });
   return { show, hide, stop, prepare, setup, connect, disconnected };
 })();

@@ -2,7 +2,7 @@
 
 // Dedicated worker. All inputs are RGBA pixels. No identity models or network
 // inference. OpenCV.js loads the bundled cascade and the DeepFace ONNX graph.
-importScripts('../valence.js?v=9');
+importScripts('../valence.js?v=14');
 let cvApi, detector, network;
 
 async function load(name) {
@@ -42,10 +42,7 @@ function predict(gray) {
     network.setInput(blob);
     scores = network.forward();
     const values = Array.from(scores.data32F);
-    if (values.length !== Valence.labels.length || !values.every(x => Number.isFinite(x) && x >= 0 && x <= 1) ||
-        Math.abs(values.reduce((total,x) => total+x,0)-1) > .005) {
-      throw new Error('Bad expression output');
-    }
+    if (!Valence.score(values)) throw new Error('Bad expression output');
     return values;
   } finally {
     scores?.delete();

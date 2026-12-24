@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#15171a">
-  <meta name="description" content="See how a rolling window of facial expression signals changes the pitch of the next sentence. Try a simulated example or an optional on-device camera.">
+  <meta name="description" content="See how a rolling window of facial expression signals can change the next sentence’s pitch, speed, volume or words. Try a simulated example or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
-  <script src="valence.js?v=13" defer></script>
-  <script src="window-view.js?v=13" defer></script>
-  <script src="lesson.js?v=13" defer></script>
+  <script src="valence.js?v=14" defer></script>
+  <script src="window-view.js?v=14" defer></script>
+  <script src="delivery.js?v=14" defer></script>
+  <script src="lesson.js?v=14" defer></script>
   <script src="coach.js?v=11" defer></script>
-  <script src="camera.js?v=10" defer></script>
+  <script src="camera.js?v=14" defer></script>
   <title>Voice coach · Response demo</title>
 </head>
 <body>
@@ -198,29 +199,24 @@
 
     <section id="valence" role="tabpanel" aria-labelledby="valence-tab" hidden>
       <details class="guide" open>
-        <summary><h2 id="lesson-title">How facial signals change the coach’s pitch</h2></summary>
+        <summary><h2 id="lesson-title">How a cue changes the next sentence</h2></summary>
         <div class="steps">
           <section class="window-example" aria-label="Rolling window">
-            <p class="sr-only guide-still">The outline moves across the same signal. Each block shows an equal stretch of time. Only negative time inside the outline counts.</p>
             <div class="guide-heading">
               <h3><span class="step">1</span> Look back <span id="guide-window">3 seconds</span></h3>
               <div class="key" aria-hidden="true"><span>Negative</span><span>Other</span></div>
             </div>
-            <div class="guide-row guide-still">
-              <span class="static-time">Earlier</span>
-              <button type="button" class="jump" data-at="3000" aria-label="Inspect 50 percent at 3.0 seconds" title="Pause at 3.0 seconds">3.0 s</button>
-              <div class="track earlier" aria-hidden="true">
-                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
+            <div class="guide-still" id="snapshots">
+              <div class="guide-row">
+                <button type="button" class="jump" data-at="3000">3.0 s</button>
+                <svg viewBox="0 0 450 32" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="result-no"></span>
               </div>
-              <span class="result-no">50% <span class="sr-only">negative</span> · No cue</span>
-            </div>
-            <div class="guide-row guide-still">
-              <span class="static-time">Later</span>
-              <button type="button" class="jump" data-at="3500" aria-label="Inspect 67 percent at 3.5 seconds" title="Pause at 3.5 seconds">3.5 s</button>
-              <div class="track later" aria-hidden="true">
-                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
+              <div class="guide-row">
+                <button type="button" class="jump" data-at="3500">3.5 s</button>
+                <svg viewBox="0 0 450 32" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <span class="result-yes"></span>
               </div>
-              <span class="result-yes">67% <span class="sr-only">negative</span> · Cue</span>
             </div>
             <div id="moving-window" hidden>
               <div class="time-track">
@@ -247,14 +243,48 @@
               </div>
             </div>
           </section>
-          <section class="boundary-example" aria-label="Effect of a pitch cue">
-            <h3><span class="step">2</span> <span id="cue-heading">If more than half is negative, send a cue</span></h3>
+          <section class="boundary-example" aria-label="Effect of a cue">
+            <h3><span class="step">2</span> <span id="cue-heading">Cue only above 50% negative time</span></h3>
             <div class="sequence">
               <div class="speaking"><strong id="cue-origin">Current sentence</strong><span id="origin-note">Finishes unchanged</span></div>
               <svg viewBox="0 0 32 16" fill="none" aria-hidden="true"><path d="M1 8h28m-7-6 7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <div class="following"><strong id="cue-target">Next available sentence</strong><span id="guide-pitch">Same words · +2 semitones</span></div>
+              <div class="following"><strong id="cue-target">Next available sentence</strong><span id="guide-pitch">+2 semitones</span></div>
             </div>
           </section>
+        </div>
+      </details>
+      <details id="calculation">
+        <summary>How scores work</summary>
+        <div class="method">
+          <h3>What counts as negative?</h3>
+          <p>The DeepFace model returns seven scores. Each must be finite and in [0, 1], with a total of 1 ± 0.005. Divide each by the total.</p>
+          <div class="rules">
+            <p><strong>N ≥ 0.65</strong> N = angry + disgust + fear + sad.</p>
+            <p><strong>V ≤ −0.50</strong> V = happy − N. Happy is the only positive component.</p>
+            <p><strong>Lead ≥ 0.05</strong> Subtract the largest of happy, surprise and neutral from the largest negative score.</p>
+          </div>
+          <p><b>All three tests must pass.</b> All other valid readings count as Other. Surprise and neutral have zero weight in V.</p>
+          <div class="score-sheet" tabindex="0" role="region" aria-label="Synthetic calculation examples">
+            <table>
+              <caption id="score-caption">Synthetic scores · The second row fails the lead test.</caption>
+              <thead><tr><th scope="col">Sample</th><th scope="col">Angry</th><th scope="col">Disgust</th><th scope="col">Fear</th><th scope="col">Happy</th><th scope="col">Sad</th><th scope="col">Surprise</th><th scope="col">Neutral</th><th scope="col">N</th><th scope="col">V</th><th scope="col">Lead</th><th scope="col">Result</th></tr></thead>
+              <tbody id="score-rows"></tbody>
+            </table>
+          </div>
+          <div class="decisions">
+            <section>
+              <h3>How much time is negative?</h3>
+              <p id="window-equation"></p>
+              <p>Each reading labels the time up to the next valid capture. Clip the oldest interval at the left edge. Divide negative seconds by the <b>full 1–5 s window</b>. A partial window or exactly 50% cannot trigger.</p>
+              <p>Crossing samples every 0.5 s. The camera and other examples target 3 samples/s. Missing or invalid input, repeated or reversed time, or a gap or sample age over 750 ms clears the window and any pending cue. Unknown time never counts as Other. Refill the window to start again.</p>
+            </section>
+            <section>
+              <h3>Which sentence changes?</h3>
+              <p>The first full window <b>over 50%</b> queues your settings for the next sentence still open at result arrival. Choices lock at the start of the 200 ms pause before speech.</p>
+              <p>A cue survives valid dips for up to 3 s from arrival. A callback over 65 ms late keeps the original and moves the same unexpired cue forward. With no sentence left, nothing changes. After use or expiry, full windows must stay at or below half for 1 s before a new majority can trigger.</p>
+            </section>
+          </div>
+          <p class="qualification">Prototype expression proxy only. It does not measure feelings or reproduce iMotions AFFDEX. The thresholds are unvalidated.</p>
         </div>
       </details>
       <div class="lesson-head">
@@ -303,8 +333,8 @@
           <div class="reading">
             <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
             <div>
-              <h3 title="Happy minus angry, disgust, fear and sad. An experimental expression score.">Valence proxy</h3>
-              <strong id="valence-score">—</strong>
+              <h3 title="Happy minus angry, disgust, fear and sad. An experimental expression score.">Latest valence proxy</h3>
+              <div class="score-line"><strong id="valence-score">—</strong><span id="sample-class"></span></div>
             </div>
           </div>
           <div class="streak">
@@ -321,39 +351,75 @@
           </div>
         </div>
       </div>
-      <div class="settings">
+      <div class="settings" role="group" aria-label="Window and next sentence settings">
         <div class="hold-control">
           <div class="hold-heading">
             <label for="hold-duration">Window length</label>
-            <span id="hold-lock" hidden>Locked</span>
             <output for="hold-duration" id="hold-value">3.0 s</output>
           </div>
           <div class="hold-scale">
             <span aria-hidden="true">1 s</span>
-            <input id="hold-duration" type="range" min="1" max="5" step="0.1" value="3"
-                   aria-valuetext="3.0 seconds" autocomplete="off">
+            <input id="hold-duration" type="range" min="1" max="5" step="0.1" value="3" autocomplete="off">
             <span aria-hidden="true">5 s</span>
           </div>
         </div>
         <div class="hold-control">
           <div class="hold-heading">
-            <label for="pitch-change">Pitch change</label>
-            <span id="pitch-lock" hidden>Locked</span>
+            <label for="pitch-change">Pitch</label>
             <output for="pitch-change" id="pitch-value">+2 semitones</output>
           </div>
           <div class="hold-scale">
             <span aria-hidden="true">0</span>
-            <input id="pitch-change" type="range" min="0" max="6" step="1" value="2"
-                   aria-valuetext="plus 2 semitones" autocomplete="off">
+            <input id="pitch-change" type="range" min="0" max="6" step="1" value="2" autocomplete="off">
             <span aria-hidden="true">+6</span>
           </div>
         </div>
-        <div id="audition" role="group" aria-label="Compare sentence 3">
-          <span>Hear sentence 3</span>
-          <button type="button" id="sample-original">Original</button>
-          <button type="button" id="sample-selected">+2 semitones</button>
+        <div class="hold-control">
+          <div class="hold-heading">
+            <label for="speed-change">Speed</label>
+            <output for="speed-change" id="speed-value">1.00×</output>
+          </div>
+          <div class="hold-scale">
+            <span aria-hidden="true">Slower</span>
+            <input id="speed-change" type="range" min="80" max="120" step="5" value="100" autocomplete="off">
+            <span aria-hidden="true">Faster</span>
+          </div>
+        </div>
+        <div class="hold-control">
+          <div class="hold-heading">
+            <label for="volume-change">Volume</label>
+            <output for="volume-change" id="volume-value">0 dB</output>
+          </div>
+          <div class="hold-scale">
+            <span aria-hidden="true">Quieter</span>
+            <input id="volume-change" type="range" min="-6" max="6" step="1" value="0" autocomplete="off">
+            <span aria-hidden="true">Louder</span>
+          </div>
         </div>
       </div>
+      <div class="comparison-tools">
+        <div class="word-settings">
+          <label for="word-change-mode">Wording</label>
+          <select id="word-change-mode" autocomplete="off" aria-describedby="synthetic-note">
+            <option value="original">Keep original</option>
+            <option value="replace">Replace words</option>
+          </select>
+          <button type="button" id="neutral-settings" title="Set pitch, speed, volume and wording to their original values">Reset voice</button>
+          <span id="settings-lock" hidden>Locked</span>
+        </div>
+        <div id="audition" role="group" aria-label="Compare original and adapted speech">
+          <label for="sample-sentence">Compare</label>
+          <select id="sample-sentence" autocomplete="off">
+            <option value="1">Sentence 1</option>
+            <option value="2">Sentence 2</option>
+            <option value="3" selected>Sentence 3</option>
+            <option value="4">Sentence 4</option>
+          </select>
+          <button type="button" id="sample-original">Original</button>
+          <button type="button" id="sample-selected">Adapted</button>
+        </div>
+      </div>
+      <p id="synthetic-note"><span id="word-example"></span> Synthetic alternatives only. Keep real driving instructions accurate.</p>
       <p id="directions">Video stays on this device. Switching tabs stops the camera.</p>
     </section>
   </main>

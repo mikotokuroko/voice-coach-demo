@@ -190,6 +190,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 
 /* Valence keeps the script and its one live reading together. */
 #valence {
+  position: relative;
   --negative: #ff9384;
   --other: #75869d;
   --guide-gap: clamp(16px, 2.5vh, 25px);
@@ -226,23 +227,17 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 .key span::before {
   content: ""; height: 12px; width: 12px; background: var(--other); border-radius: 3px;
 }
-.key span:first-child::before, .track i.negative { background: var(--negative); }
+.key span:first-child::before { background: var(--negative); }
 .guide-row {
-  display: grid; grid-template-columns: 56px minmax(0,1fr) 115px;
+  display: grid; grid-template-columns: 56px minmax(0,1fr) 130px;
   align-items: center; gap: 14px; color: #d2d7df; font-size: 1rem; font-variant-numeric: tabular-nums;
 }
-.track {
-  --gap: 4px;
-  display: grid; grid-template-columns: repeat(9, 1fr); gap: var(--gap);
-  height: 21px; position: relative; margin-inline: 4px;
-}
-.track i { background: var(--other); border-radius: 4px; }
-.earlier i:nth-child(n+7), .later i:first-child, .later i:nth-child(n+8) { opacity: .3; }
-.track::after {
-  position: absolute; content: ""; grid-column: 1 / span 6; inset: -4px;
-  border-radius: 7px; border: 2px solid var(--event);
-}
-.later::after { grid-column: 2 / span 6; }
+#snapshots { display: grid; gap: 8px; }
+#snapshots svg { display: block; width: 100%; height: 31px; }
+#snapshots rect { fill: var(--other); stroke: #15171a; stroke-width: 3; vector-effect: non-scaling-stroke; }
+#snapshots rect.negative { fill: var(--negative); }
+#snapshots rect.dim { opacity: .3; }
+#snapshots rect.snapshot-outline { fill: none; stroke: var(--event); stroke-width: 2; }
 .result-yes { color: var(--event); font-weight: 630; }
 .boundary-example {
   padding-left: 6%; border-left: 1px solid var(--line);
@@ -329,26 +324,42 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 }
 #play-lesson:hover { filter: brightness(1.08); }
 #play-lesson.running { color: #1b2024; background: #d3d8e7; }
-.settings { margin-top: var(--guide-gap); display: grid; grid-template-columns: 1fr 1fr .9fr; gap: 4%; }
-#valence[data-mode=camera] .settings { grid-template-columns: 1fr 1fr; }
-.hold-control { min-width: 0; font-variant-numeric: tabular-nums; }
-.hold-heading, .hold-scale, #audition { display: flex; gap: 9px; align-items: center; }
-.hold-heading { flex-wrap: wrap; }
-.hold-heading label, #audition > span { font-weight: 560; font-size: 1.03rem; }
-#hold-value, #pitch-value { margin-left: auto; color: var(--event); font-weight: 620; }
-#hold-lock, #pitch-lock, .hold-scale { font-size: .93rem; color: var(--muted); }
-.hold-scale { margin-top: 10px; }
+/* One row of numerical settings and a separate text / comparison row. */
+.settings { margin-top: var(--guide-gap); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3.6%; }
+.hold-control { font-variant-numeric: tabular-nums; }
+.hold-heading, .hold-scale, #audition, .word-settings, .comparison-tools, .score-line {
+  display: flex; align-items: center; gap: 10px;
+}
+.hold-heading, .comparison-tools { justify-content: space-between; flex-wrap: wrap; }
+.hold-heading label, .comparison-tools label { font-weight: 580; font-size: 1rem; }
+.hold-heading output { color: var(--event); font-weight: 620; }
+#settings-lock, .hold-scale { font-size: .86rem; color: var(--muted); }
+.hold-scale { margin-top: 3px; gap: 7px; }
 .hold-scale input {
-  flex: 1; min-width: 0; height: 42px; margin: 0;
+  flex: 1; min-width: 0; width: 100%; height: 38px; margin: 0;
   accent-color: var(--event); cursor: pointer; touch-action: pan-y;
 }
 .hold-scale input:disabled { cursor: default; }
-#audition { flex-wrap: wrap; align-content: start; gap: 10px; }
-#audition > span { flex-basis: 100%; }
-#audition button {
-  min-height: 42px; padding: 0 13px; gap: 8px; border-radius: 10px;
-  font-weight: 560; font-size: .97rem; background: #30343a;
+.comparison-tools { margin-top: 12px; gap: 12px; }
+.word-settings, #audition { flex-wrap: wrap; gap: 10px; }
+.comparison-tools select, .comparison-tools button {
+  min-height: 40px; border-radius: 10px; padding: 0 13px; font-weight: 560;
+  font-size: .96rem; background: #30343a;
 }
+.comparison-tools select {
+  padding-inline: 10px; background: #24272b; border: 1px solid #51575e;
+}
+.comparison-tools select:enabled:hover { border-color: var(--event); }
+#neutral-settings { background: transparent; color: var(--event); padding-inline: 6px; }
+#neutral-settings:enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+#synthetic-note { margin-top: 12px; font-size: .91rem; color: var(--muted); line-height: 1.45; }
+#word-example { color: #e0e5eb; margin-right: 5px; }
+#settings-lock { border-left: 1px solid var(--line); padding-left: 10px; }
+#sample-class { font-size: .9rem; color: #c4cfdf; }
+#sample-class.negative { color: var(--negative); }
+.score-line { align-items: baseline; flex-wrap: wrap; gap: 0 13px; }
+#valence[data-mode=camera] .score-line { display: grid; }
+#audition button { gap: 8px; }
 #audition button::before {
   content: ""; width: 10px; height: 12px; background: currentColor;
   clip-path: polygon(0 0,100% 50%,0 100%);
@@ -359,7 +370,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 
 /* Playback replaces the two illustrations in place. Dimmed blocks are
    earlier measurements, the outlined area is the actual rolling window. */
-.tracking .guide-still { display: none; }
+.tracking #snapshots { display: none; }
 #moving-window { min-width: 0; align-self: stretch; display: grid; align-content: space-between; gap: 5px; }
 #window-timeline { width: 100%; height: 40px; display: block; overflow: visible; }
 .timeline-bed { fill: #282c31; }
@@ -410,7 +421,6 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 
 /* The existing signal strip doubles as a scrubber. Align the native
    thumb's centre with the SVG cursor at both endpoints. */
-#valence:not(.shortcuts) .jump, #valence.shortcuts .static-time { display: none; }
 .jump {
   color: var(--event); background: #203b38; border-radius: 7px; justify-content: center;
   font: inherit; font-weight: 600; padding: 3px 2px; margin-block: -3px;
@@ -444,13 +454,11 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 
 @media (max-width: 1110px) {
   main { width: 93vw; }
-  .settings { gap: 3%; grid-template-columns: 1fr 1fr auto; }
+  .settings { gap: 2.4%; }
   .hold-heading { gap: 6px; }
-  #audition { display: grid; grid-template-columns: auto auto; }
-  #audition > span { grid-column: 1 / -1; }
-  #audition button { padding: 0 10px; }
+  .comparison-tools button { padding-inline: 10px; }
   .script, .meter { padding: 22px; }
-  .guide-row { gap: 12px; grid-template-columns: 53px minmax(0, 1fr) 108px; font-size: .95rem; }
+  .guide-row { gap: 12px; grid-template-columns: 53px minmax(0, 1fr) 128px; font-size: .95rem; }
   .sequence { gap: 6px; grid-template-columns: 1fr 22px 1.33fr; }
   .sequence > div > span { font-size: .9rem; }
   #script-lines li { gap: 9px; }
@@ -479,7 +487,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .wording { font-size: .96rem; }
   .script, .meter { padding-block: 16px; gap: 14px; }
   #valence { --guide-gap: 12px; }
-  .track { height: 17px; }
+  #snapshots svg { height: 26px; }
   .steps > section { row-gap: 11px; }
   #valence .meter { gap: 10px; }
   #valence .reading #live { max-height: 70px; }
@@ -487,7 +495,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   #valence .script, #valence .meter { padding-block: 13px; }
   #valence .lesson-grid { margin-top: 12px; }
   #valence .hold-scale { margin-top: 4px; }
-  #audition { gap: 5px 10px; }
+  .comparison-tools { margin-top: 5px; }
   #script-lines { gap: 12px; }
   #directions { margin-top: 7px; }
 }
@@ -495,25 +503,16 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pick { flex-direction: row; padding-block: 10px; border-radius: 12px; }
   .pick svg { width: 38px; }
-  .settings { grid-template-columns: 1fr 1fr; gap: 20px 32px; }
-  #audition { grid-column: 1 / -1; display: flex; align-items: center; }
-  #audition > span { flex-basis: auto; margin-right: 10px; }
+  .hold-heading label, .hold-heading output, .comparison-tools label { font-size: .92rem; }
+  .hold-scale { font-size: .8rem; }
+  .comparison-tools button, .comparison-tools select { font-size: .9rem; padding-inline: 8px; }
+  #audition, .word-settings { gap: 7px; }
   .lesson-grid { grid-template-columns: minmax(0, 1fr) 30%; }
   .delivery { grid-template-columns: 1.4fr 1fr 1fr; }
   .key { gap: 8px; font-size: .88rem; }
   .steps { gap: 2%; }
   .boundary-example { padding-left: 4%; }
-  .guide-row { gap: 8px; grid-template-columns: 52px minmax(0, 1fr) 104px; }
-  .track { --gap: 3px; }
-}
-@media (min-width: 780px) and (max-width: 975px) {
-  .settings { grid-template-columns: 1fr 1fr auto; column-gap: 16px; }
-  #audition { grid-column: auto; display: grid; grid-template-columns: auto auto; }
-  #audition > span { grid-column: 1 / -1; }
-  .hold-heading label, #audition > span { font-size: 1rem; }
-  #valence[data-mode=synthetic] :is(#hold-lock, #pitch-lock) {
-    position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
-  }
+  .guide-row { gap: 8px; grid-template-columns: 52px minmax(0, 1fr) 120px; }
 }
 @media (min-width: 780px) and (max-width: 870px) {
   .version { padding-inline: 16px; }
@@ -544,11 +543,96 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .tabs { min-height: 54px; }
   .tabs button { font-size: 1rem; min-width: 94px; }
   .pick { flex-direction: column; gap: 6px; font-size: .9rem; }
-  #result, .settings, #valence[data-mode=camera] .settings { grid-template-columns: minmax(0, 1fr); }
+  #result { grid-template-columns: minmax(0, 1fr); }
   .image { display: none; }
   #audition, .input-tools, .wording { flex-wrap: wrap; }
   .input-tools { gap: 9px; }
   #pitch-status { margin-left: 0; }
   #script-lines li { grid-template-columns: 18px minmax(0,1fr); }
   .reading-hz { grid-column: 2; }
+}
+
+/* Keep the explanation next to the chart, with the timeline still usable. */
+#calculation summary {
+  position: absolute; right: 0; top: calc(var(--guide-gap) + 5px); padding: 4px 0;
+  color: var(--event); cursor: pointer; font-weight: 600; list-style: none;
+}
+#calculation summary::-webkit-details-marker { display: none; }
+#calculation summary::before { content: "+"; margin-right: 8px; }
+#calculation[open] summary::before { content: "−"; }
+#calculation summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+#calculation summary:focus-visible, .score-sheet:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.method { padding: 18px 0; border-bottom: 1px solid var(--line); font-size: .95rem; line-height: 1.46; color: #d5dae1; }
+.method h3 { font-size: 1.04rem; color: #fff; margin-bottom: 4px; }
+.method p + p { margin-top: 8px; }
+.rules, .decisions { display: grid; gap: 24px; }
+.rules { grid-template-columns: 1fr 1.1fr 1.65fr; margin: 14px 0; }
+.rules p + p { margin: 0; }
+.rules strong { display: block; margin-bottom: 2px; color: var(--event); font-size: 1.05rem; }
+.score-sheet { overflow-x: auto; margin-block: 16px; border-radius: 12px; background: var(--surface); }
+.score-sheet table { width: 100%; font-variant-numeric: tabular-nums; border-collapse: collapse; white-space: nowrap; text-align: right; }
+.score-sheet caption { text-align: left; padding: 13px 14px 4px; white-space: normal; }
+.score-sheet :is(th, td) { padding: 7px 8px; font-size: .91rem; }
+.score-sheet th { font-weight: 550; color: #c8cfd9; }
+.score-sheet :is(th, td):first-child { text-align: left; padding-left: 14px; }
+.score-sheet :is(th, td):last-child { padding-right: 14px; }
+.score-sheet tbody tr { border-top: 1px solid var(--line); }
+.score-sheet td:nth-last-child(-n+4) { font-weight: 650; color: #fff; }
+.score-sheet .negative td:last-child { color: var(--negative); }
+.decisions { grid-template-columns: 1fr 1fr; gap: 4%; }
+#window-equation { color: var(--event); font-weight: 620; font-variant-numeric: tabular-nums; }
+.qualification { margin-top: 15px; color: var(--muted); font-size: .91rem; }
+@media (max-height: 770px) {
+  #valence { --guide-gap: 12px; }
+  #valence .script, #valence .meter { padding-block: 17px; }
+  #script-lines { gap: 14px; }
+  .comparison-tools, #synthetic-note { margin-top: 7px; }
+  .hold-scale input { height: 34px; }
+}
+@media (max-height: 650px) {
+  header { height: 56px; }
+  #valence { --guide-gap: 9px; }
+  #lesson-title { font-size: 1.45rem; }
+  #valence .script, #valence .meter { padding-block: 12px; }
+  #script-lines { gap: 10px; }
+  #snapshots { gap: 4px; }
+  .steps > section { row-gap: 8px; }
+  .hold-scale input { height: 30px; }
+  .comparison-tools select, .comparison-tools button { min-height: 36px; }
+}
+@media (max-width: 980px) {
+  #settings-lock { display: none; }
+  .score-sheet :is(th, td) { font-size: .84rem; padding-inline: 5px; }
+  #valence[data-mode=camera] #sample-class { font-size: .8rem; }
+}
+@media (max-width: 840px) {
+  .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 30px; }
+  .word-settings, #audition { gap: 6px; }
+  .comparison-tools { gap: 10px; }
+  .method { font-size: .92rem; }
+}
+@media (max-width: 779px) {
+  #calculation summary { position: static; width: fit-content; margin-top: 10px; }
+  .rules, .decisions { grid-template-columns: 1fr; gap: 12px; }
+  .guide-row { grid-template-columns: 52px minmax(0, 1fr) 116px; font-size: .86rem; }
+  .comparison-tools { display: grid; justify-content: stretch; }
+  .word-settings, #audition { justify-content: start; }
+}
+@media (max-width: 500px) {
+  .settings { column-gap: 17px; }
+  .hold-heading label, .hold-heading output { font-size: .86rem; }
+  .hold-heading { gap: 4px; }
+  .hold-scale { font-size: .74rem; gap: 4px; }
+  .hold-scale input { height: 40px; }
+  .comparison-tools label { flex-basis: 100%; }
+  .comparison-tools button, .comparison-tools select { font-size: .86rem; }
+  #valence .meter { gap: 14px; }
+  .lesson-playback { flex-basis: 100%; }
+  .input-tools { flex-wrap: wrap; }
+  .steps > section { gap: 12px; }
+}
+@media (max-width: 370px) {
+  .settings { grid-template-columns: 1fr; }
+  .guide-heading, .window-stats { font-size: .85rem; flex-wrap: wrap; }
+  .guide-row { grid-template-columns: 47px minmax(0, 1fr) 104px; gap: 4px; }
 }
