@@ -189,8 +189,6 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #lesson-status, #pitch-status { color: #cdd1d6; line-height: 1.4; font-size: 1.04rem; margin-left: 5px; }
 
 /* Valence keeps the script and its one live reading together. */
-/* The static pair illustrates one signal at two points in time. The colored
-   strip by the transcript below always comes from the active trial. */
 #valence {
   --negative: #ff9384;
   --other: #75869d;
@@ -358,6 +356,57 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #audition button.running::before { clip-path: none; border-radius: 1px; }
 #audition #sample-selected { color: var(--event); background: #21433f; }
 #audition button:enabled:hover { filter: brightness(1.18); }
+
+/* Playback replaces the two illustrations in place. Dimmed blocks are
+   earlier measurements, the outlined area is the actual rolling window. */
+.tracking .guide-still { display: none; }
+#moving-window { min-width: 0; align-self: stretch; display: grid; align-content: space-between; gap: 5px; }
+#window-timeline { width: 100%; height: 40px; display: block; overflow: visible; }
+.timeline-bed { fill: #282c31; }
+#window-blocks rect {
+  fill: var(--other); stroke: #15171a; stroke-width: 2.5; vector-effect: non-scaling-stroke;
+}
+#window-blocks rect.negative { fill: var(--negative); }
+#window-outline, #playhead, #cue-marks path { stroke-width: 2; vector-effect: non-scaling-stroke; }
+#window-outline { fill: none; stroke: var(--event); }
+#window-outline, #window-clip { transition: x .13s ease-out, width .13s ease-out; }
+#playhead { stroke: #fff; stroke-linecap: round; }
+#cue-marks path { stroke: var(--event); fill: var(--event); }
+.window-stats {
+  display: flex; justify-content: space-between; gap: 8px; font-size: 1rem;
+  color: #cdd5df; font-variant-numeric: tabular-nums;
+}
+#window-result { color: #eff3f7; font-weight: 600; }
+.tracking[data-eligible=true] #window-result, .has-cue #cue-heading { color: var(--event); }
+.tracking:not(.has-cue) .sequence .following { background: #242931; }
+.tracking:not(.has-cue) .sequence :is(.following, .following > span, svg) { color: var(--muted); }
+.tracking:has(.guide[open]) #signal-trace, .tracking:has(.guide:not([open])) #threshold-meter { display: none; }
+#threshold-meter {
+  position: relative; margin: 9px 0; height: 19px;
+  display: flex; align-items: center;
+}
+#threshold-meter svg {
+  position: absolute; width: 100%; height: 12px; border-radius: 5px;
+  background: #171a20; fill: var(--negative);
+}
+#threshold-meter::after {
+  content: ""; position: absolute; left: calc(50% - 1px); top: 0;
+  width: 2px; height: 100%; background: white; border-radius: 2px;
+}
+#threshold-fill { transition: width .13s ease-out; }
+#threshold-meter:not(.measured) #threshold-fill { opacity: .45; }
+#threshold-meter span {
+  position: absolute; top: calc(100% + 9px); width: 100%; text-align: center;
+  font-size: .95rem; line-height: 1.35; color: #d1d6df;
+}
+#threshold-meter:not(.measured) span { display: none; }
+.tracking:has(.guide[open]) #threshold-meter.measured ~ #signal-state { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  #window-outline, #window-clip, #threshold-fill { transition: none; }
+}
+@media (max-height: 640px) {
+  #window-timeline { height: 32px; }
+}
 
 @media (max-width: 1110px) {
   main { width: 93vw; }

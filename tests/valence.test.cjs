@@ -3,7 +3,7 @@
 // node --test tests/valence.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGate, createTrial, example, labels, score, settings } = require('../valence.js');
+const { createGate, createTrial, example, examplePeriod, labels, score, settings } = require('../valence.js');
 
 const mixed = [.24, .08, .23, .06, .28, .03, .08];
 const neutral = [.03, .01, .02, .08, .02, .03, .81];
@@ -69,9 +69,11 @@ test('signal strip uses the same partial and clipped intervals as the gate', () 
 
 test('signal strip reproduces the two windows in the illustrated example', () => {
   const gate = createGate();
-  const states = [0, 0, 1, 1, 0, 1, 1, 0, 0].map((negative, i) =>
-    gate.observe(negative ? mixed : neutral, i * 500, i * 500));
-  for (const [i, count] of [[6, 3], [8, 4]]) {
+  const period = examplePeriod('crossing');
+  assert.equal(period, 500);
+  const states = Array.from({ length: 9 }, (_, i) =>
+    gate.observe(example('crossing', i), i * period, i * period));
+  for (const [i, count] of [[6, 3], [7, 4], [8, 4]]) {
     const state = states[i];
     assert.equal(state.intervals.length, 6);
     assert.equal(state.intervals.filter(block => block.negative).length, count);
@@ -217,8 +219,9 @@ function simulate(pattern, windowMs) {
   const t = trial(windowMs);
   const changed = [];
   let next = 2, state;
-  for (let i = 0; i <= 28; ++i) {
-    const ms = i * 1000 / 3;
+  const period = examplePeriod(pattern);
+  for (let i = 0; i * period < 9382.75; ++i) {
+    const ms = i * period;
     const lock = locks[next - 2];
     if (ms >= lock) {
       if (t.commit(next, lock, lock)) changed.push(next);
@@ -228,6 +231,26 @@ function simulate(pattern, windowMs) {
   }
   return { changed, outcome: state.outcome };
 }
+
+test('crossing moves from an exact tie to a single cue for the next unlocked sentence', () => {
+  const t = trial();
+  const observations = [];
+  for (let i = 0; i <= 7; i++) {
+    const at = i * examplePeriod('crossing');
+    if (at >= locks[0] && at - 500 < locks[0]) assert.equal(t.commit(2, locks[0], locks[0]), false);
+    observations.push(t.observe(example('crossing', i), at, at, at));
+  }
+  assert.equal(observations[6].share, .5);
+  assert.equal(observations[6].pending, null);
+  assert.equal(observations[7].share, 2 / 3);
+  assert.equal(observations[7].pending, 3);
+  assert.equal(simulate('crossing', 1000).changed[0], 2);
+  assert.equal(simulate('crossing', 3000).changed[0], 3);
+  assert.equal(simulate('crossing', 5000).changed[0], 4);
+  for (let w = 1000; w <= 5000; w += 100) {
+    assert.equal(simulate('crossing', w).changed.length, 1, 'one cue at ' + w + ' ms');
+  }
+});
 
 test('six preview patterns across every 0.1 s window setting', () => {
   for (let w = 1000; w <= 5000; w += 100) {

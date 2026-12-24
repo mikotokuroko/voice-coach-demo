@@ -8,11 +8,12 @@
   <meta name="description" content="See how a rolling window of facial expression signals changes the pitch of the next sentence. Try a simulated example or an optional on-device camera.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
-  <script src="valence.js?v=11" defer></script>
-  <script src="lesson.js?v=11" defer></script>
+  <script src="valence.js?v=12" defer></script>
+  <script src="window-view.js?v=12" defer></script>
+  <script src="lesson.js?v=12" defer></script>
   <script src="coach.js?v=11" defer></script>
   <script src="camera.js?v=10" defer></script>
   <title>Voice coach · Response demo</title>
@@ -199,33 +200,51 @@
       <details class="guide" open>
         <summary><h2 id="lesson-title">How facial signals change the coach’s pitch</h2></summary>
         <div class="steps">
-          <section class="window-example" aria-label="Illustration of a rolling window">
-            <p class="sr-only">The outline moves across the same signal. Each block shows an equal stretch of time. Only negative time inside the outline counts.</p>
+          <section class="window-example" aria-label="Rolling window">
+            <p class="sr-only guide-still">The outline moves across the same signal. Each block shows an equal stretch of time. Only negative time inside the outline counts.</p>
             <div class="guide-heading">
               <h3><span class="step">1</span> Look back <span id="guide-window">3 seconds</span></h3>
               <div class="key" aria-hidden="true"><span>Negative</span><span>Other</span></div>
             </div>
-            <div class="guide-row">
+            <div class="guide-row guide-still">
               <span>Earlier</span>
               <div class="track earlier" aria-hidden="true">
-                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i></i>
+                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
               </div>
               <span class="result-no">50% <span class="sr-only">negative</span> · No cue</span>
             </div>
-            <div class="guide-row">
+            <div class="guide-row guide-still">
               <span>Later</span>
               <div class="track later" aria-hidden="true">
-                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i></i>
+                <i></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i><i class="negative"></i><i></i><i class="negative"></i>
               </div>
               <span class="result-yes">67% <span class="sr-only">negative</span> · Cue</span>
             </div>
+            <div id="moving-window" hidden>
+              <svg id="window-timeline" viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <clipPath id="observed-window"><rect id="window-clip" y="7" height="28"/></clipPath>
+                  <g id="window-blocks"></g>
+                </defs>
+                <rect class="timeline-bed" x="0" y="7" width="1000" height="28" rx="5"/>
+                <use href="#window-blocks" opacity=".36"/>
+                <use href="#window-blocks" clip-path="url(#observed-window)"/>
+                <rect id="window-outline" y="3" height="36" width="0" rx="7"/>
+                <g id="cue-marks"></g>
+                <path id="playhead" d="M0 5V37"/>
+              </svg>
+              <div class="window-stats">
+                <span id="window-range"></span>
+                <span id="window-result"></span>
+              </div>
+            </div>
           </section>
           <section class="boundary-example" aria-label="Effect of a pitch cue">
-            <h3><span class="step">2</span> If more than half is negative, send a cue</h3>
+            <h3><span class="step">2</span> <span id="cue-heading">If more than half is negative, send a cue</span></h3>
             <div class="sequence">
-              <div class="speaking"><strong>Current sentence</strong><span>Finishes unchanged</span></div>
+              <div class="speaking"><strong id="cue-origin">Current sentence</strong><span id="origin-note">Finishes unchanged</span></div>
               <svg viewBox="0 0 32 16" fill="none" aria-hidden="true"><path d="M1 8h28m-7-6 7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <div class="following"><strong>Next available sentence</strong><span>Same words · <span id="guide-pitch">+2 semitones</span></span></div>
+              <div class="following"><strong id="cue-target">Next available sentence</strong><span id="guide-pitch">Same words · +2 semitones</span></div>
             </div>
           </section>
         </div>
@@ -242,6 +261,7 @@
         <div class="input-tools">
           <label id="input-kind" for="signals">Example</label>
           <select id="signals" autocomplete="off" aria-label="Simulated example">
+            <option value="crossing">Crossing</option>
             <option value="mixed">Mixed</option>
             <option value="late">Late signal</option>
             <option value="last">Too late</option>
@@ -277,6 +297,12 @@
           <div class="streak">
             <div><span>Negative time</span><span id="run-time">0.0 / 3.0 s</span></div>
             <svg id="signal-trace" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="threshold-meter" hidden aria-hidden="true">
+              <svg viewBox="0 0 100 12" preserveAspectRatio="none">
+                <rect id="threshold-fill" y="0" width="0" height="12"/>
+              </svg>
+              <span>50% threshold</span>
+            </div>
             <progress class="sr-only" id="run-bar" aria-label="Negative time in the rolling window" value="0" max="3000"></progress>
             <p id="signal-state">Ready</p>
           </div>

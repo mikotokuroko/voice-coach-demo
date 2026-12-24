@@ -156,9 +156,15 @@ const Valence = (() => {
   }
 
   // A fixed, camera-free trace goes through the same score and rolling gate.
-  // Each tick is one third of a second. "Mixed" alternates two on, one off.
+  // Crossing follows the half-second blocks in the guide. The other
+  // simulations and the camera keep their original three samples per second.
+  function examplePeriod(pattern) {
+    return pattern === 'crossing' ? 500 : 1000 / settings.fps;
+  }
+
   function example(pattern, tick) {
     const negative = pattern === 'sustained' ||
+      (pattern === 'crossing' && tick >= 2 && tick % 3 !== 1) ||
       (pattern === 'mixed' && tick % 3 !== 2) ||
       (pattern === 'late' && tick >= 12) ||
       (pattern === 'last' && tick >= 19) ||
@@ -168,6 +174,6 @@ const Valence = (() => {
       : [.28, .08, .24, .06, .23, .03, .08];
   }
 
-  return { labels, settings, score, createGate, createTrial, example };
+  return { labels, settings, score, createGate, createTrial, examplePeriod, example };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Valence;

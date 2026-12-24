@@ -2,11 +2,13 @@
 
 [Valence](https://mikotokuroko.github.io/voice-coach-demo/) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
-**Valence** opens by default. Press play to try the simulated Mixed example without a camera. At the default settings, listen for sentence 3. Selecting **Emotions** opens a separate set of manual examples, including the Angry and Confusion comparisons. Switching tabs stops playback and releases the camera. Use Left and Right arrows on the tabs to switch with the keyboard.
+**Valence** opens by default. Press play to try **Crossing** without a camera. Watch the window move from 50% to 67% negative as sentence 2 plays. Listen for the higher pitch on sentence 3. Selecting **Emotions** opens a separate set of manual examples, including the Angry and Confusion comparisons. Switching tabs stops playback and releases the camera. Use Left and Right arrows on the tabs to switch with the keyboard.
 
 ## Try the rolling window
 
-The expandable diagram shows two views of one illustrative signal. Each colored block represents the same duration. The mint outline covers six blocks at a time. Three negative blocks out of six (50%) leave pitch alone. Sliding the window forward brings four out of six (67%) into view, enough for a cue. The current sentence finishes unchanged and only the next available sentence can change pitch. Both the window label and the pitch example follow the controls.
+Before playback, the diagram illustrates the rule with two views of the same signal. Press the large play button to replace them with the current run. The white cursor follows the audio. The mint outline advances as each new measurement closes an interval. Coral is qualifying negative time and slate is other observed time. Older blocks dim as they leave the window. The vertical tick on the lower meter marks 50%.
+
+With the default **Crossing** example, three of six half-second intervals are negative at 3.0 s (50%, no cue). At 3.5 s the first interval has dropped out and a new negative interval brings the count to four of six (67%). A mint marker records when the cue arrived. The diagram shows the current sentence and the next unlocked one, first queued and then playing. The crossing time and target stay visible after playback. Stop, replay, change settings or switch tabs to clear the run. With reduced motion enabled, the cursor steps with the measurements.
 
 Set **Window length** from 1.0 to 5.0 seconds in 0.1-second steps (default **3.0 s**). Set **Pitch change** from 0 to +6 semitones in steps of one (default **+2**). Zero is an original-pitch control. Drag either slider, tap the track or use the arrow keys. Home and End select the minimum and maximum. Both settings apply to the preview and the camera. They lock during setup and playback. A change clears earlier evidence. Switching modes keeps the settings until you reload.
 
@@ -14,8 +16,9 @@ Use **Hear sentence 3** to compare **Original** with the selected pitch, without
 
 On **Valence**, choose a simulated pattern from **Example** and press the large triangle to play **Mirrors and blind spots**. The underline follows the current sentence. **Queued** marks the next available sentence, and the Hz readout shows any applied change. The four sentences keep the same speaker, wording, start times and pauses.
 
-| Synthetic preview | Input at three samples per second | Result at the defaults |
+| Synthetic preview | Input | Result at the defaults |
 | --- | --- | --- |
+| Crossing | Half-second blocks from the diagram | Tie at 3.0 s, cue at 3.5 s. Raise sentence 3. |
 | Mixed | Two negative readings, one neutral, repeating | 2.0 of 3.0 seconds are negative during sentence 2. Raise sentence 3. |
 | Late signal | Negative from 4 seconds onward | A majority arrives during sentence 3. Raise sentence 4. |
 | Too late | Negative from about 6.33 seconds onward | The final choice is locked. No sentence remains. |
@@ -23,7 +26,7 @@ On **Valence**, choose a simulated pattern from **Example** and press the large 
 | Brief dip | A single negative reading lasting about 0.33 seconds | Original pitch throughout |
 | Neutral | Nonqualifying throughout | Original pitch throughout |
 
-These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. Its live strip uses the actual time between valid captures. Coral means qualifying negative time, slate means other valid time and the unfilled background means no observation. Incomplete windows cannot trigger a cue. A replay starts with no evidence.
+These camera-free examples use fixed seven-score vectors with the same scoring, window and playback code as live input. They require no model download. **Crossing** uses a 500 ms interval to match the illustration. The six other examples keep their 3 Hz cadence. Shorter windows can move the first change earlier. For example, **Mixed** reaches sentence 2 with a 1 s window and sentence 4 with a 5 s window. The meter shows the latest score and negative time within the current window. The diagram uses the gate’s actual closed intervals, including a clipped left edge for fractional windows. Live input can lag behind the playback cursor. Cue placement uses result arrival, when the sentence choice is made. Missing data clears the measured window and cancels a pending cue. Incomplete windows cannot trigger a cue.
 
 **Start camera** preloads the model and all voice options, asks for video permission and plays the lesson when the camera is ready. Use one fully visible, well-lit face. Press the triangle to repeat a trial. The preview stays on until **Stop camera**, switching to **Emotions**, pressing Escape or leaving the browser tab. The square stops the current instruction only. Dismiss any browser permission prompt still open after cancellation.
 
