@@ -276,8 +276,30 @@ async function run() {
     assert.equal(await data('phase'), 'ready');
     assert.equal(await data('cued'), '');
     assert.equal(await id('speed-change').inputValue(), '80');
-    assert.deepEqual(errors, []);
     console.log('PASS Angry, Confusion, six manual examples and tab reset');
+
+    // A stream can be active while a hidden video has received no frames.
+    // Require real decoded frames on repeated starts, including after a tab switch.
+    for (let call = 2; call <= 3; call++) {
+      await click('camera');
+      await id('live').waitFor({ timeout: 95000 });
+      const loaded = requests.length;
+      await page.waitForFunction(() => {
+        const video = document.getElementById('live');
+        return video.readyState >= 2 && video.videoWidth > 0 &&
+          document.getElementById('valence').dataset.phase === 'listening';
+      }, null, { timeout: 10000 });
+      assert.equal(requests.length, loaded);
+      await click('camera');
+      assert.ok(await page.evaluate(n => {
+        clearInterval(refresh);
+        return cameraCalls === n && stream.getTracks().every(t => t.readyState === 'ended');
+      }, call));
+      await phase('ready');
+      assert.ok(await id('live').isHidden());
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS repeated camera starts, first frames and stream release');
   } finally {
     await browser.close();
   }

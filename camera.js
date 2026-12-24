@@ -159,10 +159,12 @@ async function beginCamera() {
   cameraAction('Stop camera', true);
   lesson.setup('Starting camera…');
   video.muted = true;
-  video.srcObject = stream;
-  // WebKit can defer play() indefinitely while the preview is hidden.
-  // A failure still releases the stream and hides the element in endCamera.
+  // Attach the stream to a visible, laid-out preview. Some WebKit builds
+  // can defer the first frame indefinitely when the element starts hidden.
   video.hidden = false;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  if (s !== session) return;
+  video.srcObject = stream;
   try { await video.play(); }
   catch { return endCamera(s, videoError); }
   if (s !== session) return;
