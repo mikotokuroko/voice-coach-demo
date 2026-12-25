@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#15171a">
-  <meta name="description" content="See how a rolling window of facial expression signals can change the next sentence’s pitch, speed, volume or words. Try a simulated example or an optional on-device camera.">
+  <meta name="description" content="Compare two full versions of each instruction, see when a cue selects the next sentence, and explore a synthetic driving feedback dashboard.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
-  <script src="window-view.js?v=14" defer></script>
-  <script src="delivery.js?v=14" defer></script>
-  <script src="lesson.js?v=14" defer></script>
-  <script src="coach.js?v=11" defer></script>
+  <script src="window-view.js?v=17" defer></script>
+  <script src="delivery.js?v=17" defer></script>
+  <script src="dashboard.js?v=17" defer></script>
+  <script src="lesson.js?v=17" defer></script>
+  <script src="coach.js?v=17" defer></script>
   <script src="camera.js?v=15" defer></script>
   <script src="scores.js?v=1" defer></script>
   <title>Voice coach · Response demo</title>
@@ -30,6 +31,7 @@
       <div class="tabs" role="tablist" aria-label="Voice coach demos">
         <button type="button" id="valence-tab" role="tab" aria-controls="valence" aria-selected="true">Valence</button>
         <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="false" tabindex="-1">Emotions</button>
+        <button type="button" id="dashboard-tab" role="tab" aria-controls="dashboard" aria-selected="false" tabindex="-1">Dashboard</button>
       </div>
     </header>
     <noscript>Enable JavaScript to play the examples.</noscript>
@@ -200,7 +202,7 @@
 
     <section id="valence" role="tabpanel" aria-labelledby="valence-tab" hidden>
       <details class="guide" open>
-        <summary><h2 id="lesson-title">How a cue changes the next sentence</h2></summary>
+        <summary><h2 id="lesson-title">How the next instruction is chosen</h2></summary>
         <div class="steps">
           <section class="window-example" aria-label="Rolling window">
             <div class="guide-heading">
@@ -249,7 +251,7 @@
             <div class="sequence">
               <div class="speaking"><strong id="cue-origin">Current sentence</strong><span id="origin-note">Finishes unchanged</span></div>
               <svg viewBox="0 0 32 16" fill="none" aria-hidden="true"><path d="M1 8h28m-7-6 7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <div class="following"><strong id="cue-target">Next available sentence</strong><span id="guide-pitch">+2 semitones</span></div>
+              <div class="following"><strong id="cue-target">Next available sentence</strong><span id="guide-pitch">Version B</span></div>
             </div>
           </section>
         </div>
@@ -347,9 +349,9 @@
 
           <section class="method-step">
             <h3><span>4</span> Queue the next sentence</h3>
-            <p>The first majority queues the selected settings for the next sentence still unlocked when the result arrives. Each later sentence locks 200 ms before it starts.</p>
-            <p>In Crossing the cue arrives at <b>3.5 s</b> during sentence 2, which finishes unchanged. <strong>Sentence 3</strong> locks at 4.644 s and starts at 4.844 s.</p>
-            <p class="cue-life">A cue survives a dip below 50% and expires 3 s after arrival. If scheduling runs over 65 ms late, the original plays and the unexpired cue can move forward. With no sentence left, the cue ends. After use or expiry, full windows must stay at or below 50% for 1 s before a new majority can trigger.</p>
+            <p>Each instruction has two complete versions. A is the default. The first majority queues B for the next sentence still unlocked when the result arrives. Each later sentence locks 200 ms before it starts.</p>
+            <p>In Crossing the cue arrives at <b>3.5 s</b> during sentence 2, which finishes in A. <strong>Sentence 3</strong> locks in B at 4.644 s and starts at 4.844 s.</p>
+            <p class="cue-life">A cue survives a dip below 50% and expires 3 s after arrival. If scheduling runs over 65 ms late, A plays and the unexpired cue can move forward. With no sentence left, the cue ends. After use or expiry, full windows must stay at or below 50% for 1 s before a new majority can trigger.</p>
           </section>
 
           <p class="qualification"><b>Experimental thresholds.</b> These provisional cutoffs have no scientific validation. DeepFace expression scores cannot establish how someone feels. There is no established conversion to iMotions AFFDEX.</p>
@@ -382,6 +384,7 @@
           </button>
           <span id="play-clock" aria-hidden="true" hidden></span>
           <p id="lesson-status" role="status"></p>
+          <button type="button" id="open-feedback" hidden>View feedback <span aria-hidden="true">→</span></button>
         </div>
         <div class="input-tools">
           <label id="input-kind" for="signals">Example</label>
@@ -405,10 +408,10 @@
       <div class="lesson-grid">
         <div class="script">
           <ol id="script-lines" aria-label="Mirrors and blind spots">
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
-            <li><span class="words"></span><span class="reading-hz"></span></li>
+            <li><span class="version-tag" role="img">A</span><span class="words"></span></li>
+            <li><span class="version-tag" role="img">A</span><span class="words"></span></li>
+            <li><span class="version-tag" role="img">A</span><span class="words"></span></li>
+            <li><span class="version-tag" role="img">A</span><span class="words"></span></li>
           </ol>
         </div>
         <div class="meter">
@@ -433,6 +436,31 @@
           </div>
         </div>
       </div>
+      <section class="pair-preview" aria-labelledby="versions-title">
+        <div class="pair-heading">
+          <h3 id="versions-title">Compare instructions</h3>
+          <select id="sample-sentence" aria-label="Sentence to compare" autocomplete="off">
+            <option value="1">Sentence 1</option>
+            <option value="2">Sentence 2</option>
+            <option value="3" selected>Sentence 3</option>
+            <option value="4">Sentence 4</option>
+          </select>
+          <span id="pair-note">The cue decides which version plays.</span>
+        </div>
+        <div id="audition" class="pair-options" role="group" aria-label="Preview both complete instructions">
+          <button type="button" id="sample-original" data-version="A">
+            <span class="version-tag">A</span><span id="preview-a"></span><i aria-hidden="true"></i>
+          </button>
+          <button type="button" id="sample-selected" data-version="B">
+            <span class="version-tag">B</span><span id="preview-b"></span><i aria-hidden="true"></i>
+          </button>
+        </div>
+      </section>
+      <div class="control-heading">
+        <span>Window &amp; optional B voice settings</span>
+        <span id="settings-lock" hidden>Locked</span>
+        <button type="button" id="neutral-settings" title="Reset pitch, speed and volume. Version selection stays automatic.">Reset voice</button>
+      </div>
       <div class="settings" role="group" aria-label="Window and next sentence settings">
         <div class="hold-control">
           <div class="hold-heading">
@@ -448,11 +476,11 @@
         <div class="hold-control">
           <div class="hold-heading">
             <label for="pitch-change">Pitch</label>
-            <output for="pitch-change" id="pitch-value">+2 semitones</output>
+            <output for="pitch-change" id="pitch-value">0 semitones</output>
           </div>
           <div class="hold-scale">
             <span aria-hidden="true">0</span>
-            <input id="pitch-change" type="range" min="0" max="6" step="1" value="2" autocomplete="off">
+            <input id="pitch-change" type="range" min="0" max="6" step="1" value="0" autocomplete="off">
             <span aria-hidden="true">+6</span>
           </div>
         </div>
@@ -479,30 +507,53 @@
           </div>
         </div>
       </div>
-      <div class="comparison-tools">
-        <div class="word-settings">
-          <label for="word-change-mode">Wording</label>
-          <select id="word-change-mode" autocomplete="off" aria-describedby="synthetic-note">
-            <option value="original">Keep original</option>
-            <option value="replace">Replace words</option>
-          </select>
-          <button type="button" id="neutral-settings" title="Set pitch, speed, volume and wording to their original values">Reset voice</button>
-          <span id="settings-lock" hidden>Locked</span>
-        </div>
-        <div id="audition" role="group" aria-label="Compare original and adapted speech">
-          <label for="sample-sentence">Compare</label>
-          <select id="sample-sentence" autocomplete="off">
-            <option value="1">Sentence 1</option>
-            <option value="2">Sentence 2</option>
-            <option value="3" selected>Sentence 3</option>
-            <option value="4">Sentence 4</option>
-          </select>
-          <button type="button" id="sample-original">Original</button>
-          <button type="button" id="sample-selected">Adapted</button>
-        </div>
-      </div>
-      <p id="synthetic-note"><span id="word-example"></span> Synthetic alternatives only. Keep real driving instructions accurate.</p>
       <p id="directions">Video stays on this device. Switching tabs stops the camera.</p>
+    </section>
+    <section id="dashboard" role="tabpanel" aria-labelledby="dashboard-tab" hidden>
+      <div class="review-heading">
+        <div>
+          <h2 tabindex="-1" id="feedback-title">Driving feedback</h2>
+          <p>A prototype with six fictional lane changes. No driving data was collected.</p>
+        </div>
+        <button type="button" id="back-to-lesson">Back to lesson <span aria-hidden="true">→</span></button>
+      </div>
+      <section class="drive-review" aria-labelledby="metrics-heading">
+        <div>
+          <h3 id="metrics-heading">Lane changes <span class="source-label">Synthetic driving data</span></h3>
+          <table id="drive-metrics">
+            <caption class="sr-only">Checks in a fictional drive, ordered by lane change</caption>
+            <thead><tr><th scope="col">Check</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">Total</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="practice-note">
+          <h3>What to practise</h3>
+          <p id="practice-detail"></p>
+          <p>Before moving over, check the mirrors and look over your shoulder for road users the mirrors can miss.</p>
+        </div>
+      </section>
+      <section class="decision-review" aria-labelledby="decisions-title">
+        <div class="review-heading">
+          <h3 id="decisions-title">Instruction timeline</h3>
+          <span id="review-source" class="source-label"></span>
+        </div>
+        <p id="review-description"></p>
+        <div class="decision-track" id="decision-track" role="group" aria-label="Inspect a sentence on the playback timeline"></div>
+        <div class="review-axis"><span>0 s</span><span>Choose a sentence to see why</span><span id="review-length"></span></div>
+        <div id="choice-detail" aria-live="polite" aria-atomic="true">
+          <div class="choice-summary">
+            <h4 id="choice-heading"></h4>
+            <p id="choice-reason"></p>
+            <ul id="decision-times" aria-label="Decision times"></ul>
+          </div>
+          <div class="review-pair">
+            <div id="review-a"><span class="version-tag" role="img">A</span><p></p></div>
+            <div id="review-b"><span class="version-tag" role="img">B</span><p></p></div>
+          </div>
+        </div>
+        <p id="review-settings"></p>
+        <p class="review-limit">The driving example is independent of the voice demo. This preview cannot establish whether a version improves driving.</p>
+      </section>
     </section>
   </main>
 </body>

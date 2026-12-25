@@ -56,11 +56,17 @@ function select(key, restore = false) {
   stop();
   lesson.hide();
   const isValence = key === 'valence';
-  emotions.hidden = isValence;
+  const isDashboard = key === 'dashboard';
+  emotions.hidden = isValence || isDashboard;
+  byID('dashboard').hidden = !isDashboard;
   for (const tab of tabs) {
-    const active = tab.getAttribute('aria-controls') === (isValence ? 'valence' : 'emotions');
+    const active = tab.getAttribute('aria-controls') === (isDashboard ? 'dashboard' : isValence ? 'valence' : 'emotions');
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
+  }
+  if (isDashboard) {
+    Feedback.show();
+    return;
   }
   if (isValence) {
     lesson.show();
@@ -118,16 +124,26 @@ function play() {
 
 function route() {
   const name = location.hash.slice(1);
-  const key = name === 'emotions' ? 'happy'
+  const key = name === 'dashboard' ? 'dashboard' : name === 'emotions' ? 'happy'
     : choices.some(button => button.dataset.key === name) ? name : 'valence';
   select(key, true);
 }
 
 function activate(tab) {
   if (tab.getAttribute('aria-selected') === 'true') return;
-  const key = tab.getAttribute('aria-controls') === 'valence' ? 'valence' : selected || 'happy';
+  const target = tab.getAttribute('aria-controls');
+  const key = target === 'emotions' ? selected || 'happy' : target;
   history.pushState(null, '', '#' + (key === 'happy' ? 'emotions' : key));
   select(key, true);
+}
+
+for (const [id, destination] of [['open-feedback', 'dashboard-tab'], ['back-to-lesson', 'valence-tab']]) {
+  byID(id).addEventListener('click', () => {
+    const tab = byID(destination);
+    activate(tab);
+    tab.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  });
 }
 
 tabs.forEach((tab, index) => {

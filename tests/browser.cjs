@@ -11,7 +11,7 @@ const near = (a,b,tol = .0001) => assert.ok(Math.abs(a-b) < tol, a + ' vs ' + b)
 
 async function run() {
   const browser = await engine.launch({
-    executablePath: engine === chromium ? process.env.CHROMIUM_BIN : undefined,
+    executablePath: engine === chromium ? process.env.CHROMIUM_BIN : engine === webkit ? process.env.WEBKIT_BIN : undefined,
     proxy: live && process.env.TEST_PROXY ? { server: process.env.TEST_PROXY } : undefined
   });
   try {
@@ -65,7 +65,6 @@ async function run() {
       await control.fill(String(n));
       assert.equal(+await control.inputValue(), n);
     };
-    const mode = value => id('word-change-mode').selectOption(value);
     const seek = ms => id('seek-time').evaluate((range, ms) => {
       range.value = ms;
       range.dispatchEvent(new Event('input', { bubbles:true }));
@@ -73,10 +72,23 @@ async function run() {
     const jump = () => page.locator('.jump').last().click();
     assert.equal(await id('valence-tab').getAttribute('aria-selected'), 'true');
     assert.equal(+await id('hold-duration').inputValue(), 3);
-    assert.equal(await id('pitch-change').inputValue(), '2');
+    assert.equal(await id('pitch-change').inputValue(), '0');
     assert.equal(await id('speed-change').inputValue(), '100');
     assert.equal(await id('volume-change').inputValue(), '0');
-    assert.equal(await id('word-change-mode').inputValue(), 'original');
+    assert.ok(await id('neutral-settings').isDisabled());
+    const versions = () => id('script-lines li').evaluateAll(rows => rows.map(row => row.dataset.version).join(''));
+    assert.equal(await versions(), 'AAAA');
+    assert.equal(await id('sample-sentence').inputValue(), '3');
+    assert.equal(await id('preview-a').textContent(), 'Find the blind spot in this replay.');
+    assert.equal(await id('preview-b').textContent(), 'In the replay, where is the driver’s blind spot?');
+    await click('dashboard-tab');
+    assert.equal(new URL(page.url()).hash, '#dashboard');
+    assert.match(await id('review-source').textContent(), /Illustrated example.*Crossing/);
+    assert.match(await id('choice-heading').textContent(), /Sentence 3 · Version B/);
+    const driving = await id('drive-metrics').innerText();
+    assert.deepEqual(await id('drive-metrics tbody tr td:last-child').allTextContents(), ['5 / 6', '6 / 6', '4 / 6']);
+    assert.equal(await id('drive-metrics .missed').count(), 3);
+    await click('back-to-lesson');
     assert.match(await id('window-equation').textContent(), /3\.0 s, 1\.5 s ÷ 3\.0 s = 50%.*3\.5 s, 2 s ÷ 3\.0 s ≈ 67%/);
     await page.locator('.jump').first().click();
     assert.match(await id('window-result').textContent(), /3 of 6.*50%.*No cue/);
@@ -86,6 +98,9 @@ async function run() {
     assert.equal(await data('queued'), '3');
     assert.equal(await id('run-time').textContent(), '2.0 / 3.0 s');
     assert.equal(await id('sample-class').textContent(), 'Other');
+    assert.equal(await versions(), 'AAAA');
+    assert.equal(await line(3), await id('preview-a').textContent());
+    assert.match(await id('pair-note').textContent(), /B queued/);
     await click('calculation summary');
     await page.waitForURL(url + '#scores');
     assert.equal(await id('scores-url').inputValue(), url + '#scores');
@@ -106,7 +121,9 @@ async function run() {
     await seek(4700);
     assert.equal(await data('speaking'), '');
     assert.equal(await data('cued'), '3');
-    assert.match(await id('guide-pitch').textContent(), /Locked/);
+    assert.match(await id('guide-pitch').textContent(), /Locked.*Version B/);
+    assert.equal(await versions(), 'AABA');
+    assert.equal(await line(3), await id('preview-b').textContent());
     await click('stop-lesson');
     await set('hold-duration', 2.4);
     assert.match(await id('window-equation').textContent(), /÷ 2\.4 s/);
@@ -117,6 +134,10 @@ async function run() {
       const button = adapted ? 'sample-selected' : 'sample-original';
       await click(button);
       await phase('sample');
+      assert.equal(await data('cued'), '');
+      assert.equal(await data('raised'), 'false');
+      assert.match(await id('pair-note').textContent(), /Preview only/);
+      assert.equal(await page.locator('#script-lines .cued').count(), 0);
       const clip = (await notes()).at(-1);
       const text = await line(await id('sample-sentence').inputValue());
       assert.equal(clip.rate, 1);
@@ -126,39 +147,46 @@ async function run() {
       return { ...clip, text };
     };
     const original = await sample(false);
+    const alternative = await sample();
+    assert.notEqual(original.text, alternative.text);
+    assert.notEqual(original.check, alternative.check);
+    assert.ok(alternative.duration > original.duration);
+    await set('pitch-change', 2);
     const pitch = await sample();
-    near(pitch.duration, original.duration);
-    near(pitch.rms, original.rms, .0001);
-    assert.notEqual(pitch.check, original.check);
+    near(pitch.duration, alternative.duration);
+    near(pitch.rms, alternative.rms, .0001);
+    assert.notEqual(pitch.check, alternative.check);
     await click('neutral-settings');
-    assert.equal((await sample()).check, original.check);
-    for (const percent of [80,120]) {
+    assert.equal((await sample()).check, alternative.check);
+    for (const percent of [80, 120]) {
       await set('speed-change', percent);
       const clip = await sample();
-      near(clip.duration, original.duration * 100 / percent);
-      near(clip.rms, original.rms, .0001);
-      assert.equal(clip.text, original.text);
+      near(clip.duration, alternative.duration * 100 / percent);
+      near(clip.rms, alternative.rms, .0001);
+      assert.equal(clip.text, alternative.text);
+      assert.equal((await sample(false)).check, original.check);
     }
     await click('neutral-settings');
     for (const gain of [-6,6]) {
       await set('volume-change', gain);
       const clip = await sample();
-      near(20 * Math.log10(clip.rms / original.rms), gain, .08);
-      near(clip.duration, original.duration);
+      near(20 * Math.log10(clip.rms / alternative.rms), gain, .08);
+      near(clip.duration, alternative.duration);
     }
     await click('neutral-settings');
-    await mode('replace');
-    for (const [i, before, after] of [[1,'two','three'],[2,'Identify','Decide'],
-      [3,'Find','Mark'],[4,'Explain','Tell me']]) {
+    for (const i of [1, 2, 3, 4]) {
       await id('sample-sentence').selectOption(String(i));
       const a = await sample(false), b = await sample();
-      assert.equal(a.text.replace(before, after), b.text);
+      assert.equal(await id('preview-a').textContent(), a.text);
+      assert.equal(await id('preview-b').textContent(), b.text);
+      assert.match(b.text, /\?$/);
       assert.notEqual(a.check, b.check);
-      near(a.duration, b.duration);
-      // Browser decoding can resample the 24 kHz WAVs to the device rate.
+      assert.ok(b.duration > a.duration);
       near(20 * Math.log10(b.rms / a.rms), 0, .03);
+      assert.equal(await versions(), 'AAAA');
+      assert.equal(await data('queued'), '');
     }
-    console.log('PASS neutral bypass, independent edits and all four A/B pairs');
+    console.log('PASS independent pitch, speed and volume plus eight complete instruction previews');
 
     await id('sample-sentence').selectOption('3');
     await set('pitch-change', 2);
@@ -170,7 +198,7 @@ async function run() {
     await page.locator('#valence[data-queued="3"]').waitFor({timeout: 60000});
     assert.equal(await data('speaking'), '2');
     assert.equal(await line(3), original.text);
-    for (const k of ['pitch-change','speed-change','volume-change','word-change-mode','hold-duration']) {
+    for (const k of ['pitch-change','speed-change','volume-change','hold-duration']) {
       assert.ok(await id(k).isDisabled());
     }
     await page.locator('#valence[data-speaking="3"]').waitFor();
@@ -184,7 +212,7 @@ async function run() {
     assert.ok(three.cancelAt < three.when && four.cancelAt < four.when);
     near(edited.when, three.when);
     near(edited.when - two.when - two.duration, .2);
-    near(edited.duration, original.duration / .8);
+    near(edited.duration, alternative.duration / .8);
     near(following.when - edited.when - edited.duration, .2);
     assert.equal(edited.check, selected.check);
     assert.equal(four.check, following.check);
@@ -212,7 +240,7 @@ async function run() {
     await phase('listening');
     assert.equal(await data('cued'), '');
     await click('stop-lesson');
-    console.log('PASS full cue, longer word alternative, untouched neighbors, 200 ms gaps, late seek and replay');
+    console.log('PASS full cue, longer version B, untouched neighbors, 200 ms gaps, late seek and replay');
 
     for (const [pattern, window, expected] of [['mixed',1,'2'],['late',2.4,'4'],['last',3,''],
       ['neutral',3,''],['brief',3,''],['sustained',5,'4']]) {
@@ -228,6 +256,48 @@ async function run() {
 
     await id('signals').selectOption('crossing');
     await set('hold-duration', 3);
+    await click('neutral-settings');
+    const review = async (pattern, letters, description, initial, speed = 100) => {
+      await id('signals').selectOption(pattern);
+      await set('speed-change', speed);
+      await click('play-lesson');
+      await phase('done');
+      assert.equal(await versions(), letters);
+      assert.ok(await id('open-feedback').isVisible());
+      await click('open-feedback');
+      assert.equal(await id('dashboard-tab').getAttribute('aria-selected'), 'true');
+      assert.equal(await id('drive-metrics').innerText(), driving);
+      assert.match(await id('review-source').textContent(), /Last synthetic playback/);
+      assert.match(await id('review-description').textContent(), description);
+      assert.match(await id('choice-heading').textContent(), initial);
+      const entries = id('decision-track button');
+      assert.equal(await id('decision-track .review-cue').count(), pattern === 'neutral' ? 0 : 1);
+      assert.equal(await entries.evaluateAll(btns=>btns.map(btn=>btn.dataset.version).join('')), letters);
+      if (pattern === 'crossing') {
+        assert.match(await id('review-description').textContent(), /ending at 3\.5 s.*67% Negative.*Cue received at 3\./);
+        assert.match(await id('choice-reason').textContent(), /2.0 s of 3.0 s.*67%.*already playing/);
+        assert.match(await id('decision-times').textContent(), /4\.644 s locked.*4\.844 s start/);
+        assert.equal(await id('review-b p').textContent(), alternative.text);
+      }
+      for (let i = 0; i < 4; i++) {
+        await entries.nth(i).click();
+        assert.equal(await id('choice-heading').textContent(), 'Sentence ' + (i+1) + ' · Version ' + letters[i]);
+        assert.ok((await id('choice-reason').textContent()).length > 20);
+        assert.equal(await id('choice-detail .chosen .version-tag').textContent(), letters[i]);
+      }
+      await click('back-to-lesson');
+      await phase('ready');
+    };
+    await review('crossing', 'AABA', /B selected for sentence 3/, /Sentence 3 · Version B/);
+    await review('neutral', 'AAAA', /No cue/, /Version A/);
+    await review('last', 'AAAA', /No sentence left/, /Sentence 4 · Version A/);
+    await review('late', 'AAAB', /B selected for sentence 4/, /Sentence 4 · Version B/, 120);
+    console.log('PASS post-lesson dashboard, selections, invariant mock metrics and no-next case');
+
+    await id('signals').selectOption('crossing');
+    await set('pitch-change', 2);
+    await set('volume-change', -3);
+    await set('speed-change', 80);
     assert.equal(await page.evaluate(() => cameraCalls), 0);
     await page.evaluate(async () => {
       // Some engines expose mediaDevices only after document initialization.
@@ -247,7 +317,8 @@ async function run() {
     await clear();
     await click('camera');
     await id('live').waitFor({ timeout: 95000 });
-    assert.ok(await id('word-example').isHidden());
+    assert.ok(await id('audition').isHidden());
+    assert.ok(await id('open-feedback').isHidden());
     const count = requests.length;
     await page.locator('#valence[data-cued="3"]').waitFor({ timeout: 8000 });
     assert.equal((await notes())[4].check, selected.check);
@@ -257,12 +328,15 @@ async function run() {
     assert.equal(await id('valence-score').textContent(), '—');
     assert.equal(await id('sample-class').textContent(), '');
     assert.equal(requests.length, count);
-    await click('emotions-tab');
+    await click('dashboard-tab');
     assert.ok(await page.evaluate(() => {
       clearInterval(refresh);
       return cameraCalls === 1 && stream.getTracks().every(t => t.readyState === 'ended');
     }));
-    console.log('PASS synthetic video through actual detector and ONNX model, no requests during capture, release');
+    assert.match(await id('review-source').textContent(), /Last synthetic playback.*Late signal/);
+    assert.match(await id('choice-heading').textContent(), /Sentence 4 · Version B/);
+    await click('emotions-tab');
+    console.log('PASS synthetic video through actual detector and ONNX model, no requests during capture, release, no camera data in dashboard');
 
     await page.locator('[data-key="angry"].pick').click();
     await click('detect');

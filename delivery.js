@@ -1,28 +1,42 @@
 'use strict';
 
-// Speech edits operate only on the bundled mono recordings. The media clock
-// and the gate still run in real milliseconds, including at a different pace.
+// One unedited 48 kHz Sound recording. Each entry addresses a complete
+// utterance in milliseconds. A uses the original four sentence durations
+// (24 kHz frame counts / 24) so published lock and seek times stay stable.
 const Delivery = (() => {
-  const original = Object.freeze({ pitch: 0, speed: 1, db: 0, words: false });
-  const changes = [
-    ['two', 'three'], ['Identify', 'Decide'], ['Find', 'Mark'], ['Explain', 'Tell me']
-  ];
+  const original = Object.freeze({ pitch: 0, speed: 1, db: 0 });
+  const changed = v => v.pitch !== 0 || v.speed !== 1 || v.db !== 0;
+  const take = (text, offset, duration) => Object.freeze({ text, offset, duration });
+  const pairs = Object.freeze([
+    {
+      A: take('Compare the two mirrors in the paused scene.', 245, 51807 / 24),
+      B: take('In this paused scene, how do the two mirror views compare?', 11925, 3225)
+    }, {
+      A: take('Identify which one shows the blue van.', 3050, 54848 / 24),
+      B: take('Which of the two mirrors shows the blue van?', 15940, 2680)
+    }, {
+      A: take('Find the blind spot in this replay.', 6020, 47087 / 24),
+      B: take('In the replay, where is the driver’s blind spot?', 19350, 2850)
+    }, {
+      A: take('Explain why the mirror misses the cyclist.', 8600, 57044 / 24),
+      B: take('Why can’t the driver see the cyclist in the mirror?', 23070, 3280)
+    }
+  ].map(Object.freeze));
 
-  // Median voiced F0 of each source take, before any time stretch.
-  const baseHz = [[190,185,189,181], [200,197,201,193], [213,208,213,204],
-    [226,219,225,216], [239,232,239,229], [253,246,254,242], [267,261,268,257]];
-  const wordHz = [[193,187,189,181], [205,196,200,192], [217,208,212,204],
-    [230,221,225,216], [243,234,238,228], [257,247,252,243], [272,263,266,257]];
-  const frequency = (i, voice) => (voice.words ? wordHz : baseHz)[voice.pitch][i];
-  const changed = v => v.pitch !== 0 || v.speed !== 1 || v.db !== 0 || v.words;
-
-  // Keep the lock array shared with createTrial. Only a committed duration
-  // can move later gaps and onsets. The current onset never moves.
-  function timeline(startMs, endMs, speed) {
-    const starts = startMs.slice(), ends = endMs.slice(), locks = ends.slice(0, -1);
+  function plan(speed = 1) {
+    const starts = [], ends = [];
+    for (const { A } of pairs) {
+      const start = ends.length ? ends.at(-1) + 200 : 0;
+      starts.push(start);
+      ends.push(start + A.duration);
+    }
+    // Only a committed B take moves later starts and locks. Keep the
+    // lock array shared with the cue engine throughout this lesson.
+    const locks = ends.slice(0, -1);
     function apply(sentence) {
       const index = sentence - 1;
-      const delta = (endMs[index] - startMs[index]) * (1 / speed - 1);
+      const { A, B } = pairs[index];
+      const delta = B.duration / speed - A.duration;
       for (let i = index; i < ends.length; i++) {
         if (i > index) starts[i] += delta;
         ends[i] += delta;
@@ -75,13 +89,47 @@ const Delivery = (() => {
     return Math.sqrt(sum / input.length);
   }
 
+  // Read only the selected sentence, downmix, fade the quiet cut points,
+  // and level-match the eight source excerpts before any user controls.
+  function excerpt(channels, rate, { offset, duration }) {
+    const start = Math.round(rate * offset / 1000);
+    const data = new Float32Array(Math.round(rate * duration / 1000));
+    const edge = Math.round(rate * .008);
+    for (const channel of channels) {
+      if (channel.length < start + data.length) throw new Error('Incomplete instruction');
+      for (let i = 0; i < data.length; i++) data[i] += channel[start + i] / channels.length;
+    }
+    for (let i = 0; i < edge; i++) {
+      data[i] *= i / edge;
+      data[data.length - 1 - i] *= i / edge;
+    }
+    const gain = .052 / (rms(data) || 1);
+    for (let i = 0; i < data.length; i++) data[i] *= gain;
+    return data;
+  }
+
+  // For an intentional pitch rise, stretch first, then read that buffer
+  // faster by precisely the pitch ratio. Speed by itself never resamples.
+  function shift(input, rate, speed, pitch) {
+    const ratio = 2 ** (pitch / 12);
+    const expanded = stretch(input, rate, speed / ratio);
+    const output = new Float32Array(Math.round(input.length / speed));
+    for (let i = 0; i < output.length; i++) {
+      const p = Math.min(i * ratio, expanded.length - 1);
+      const k = Math.floor(p);
+      output[i] = expanded[k] + (p - k) * ((expanded[k + 1] ?? expanded[k]) - expanded[k]);
+    }
+    return output;
+  }
+
   // Prepare the selected edits before starting the clock. Restore the input
   // RMS after stretching, then apply gain. A soft knee protects loud peaks
   // without attenuating the original sentence or any unchanged neighbors.
-  function render(input, rate, { speed, db }) {
-    if (speed === 1 && db === 0) return input;
-    const output = speed === 1 ? input.slice() : stretch(input, rate, speed);
-    const level = speed === 1 ? 1 : rms(input) / (rms(output) || 1);
+  function render(input, rate, { speed, db, pitch = 0 }) {
+    if (!pitch && speed === 1 && db === 0) return input;
+    const output = pitch ? shift(input, rate, speed, pitch) :
+      speed === 1 ? input.slice() : stretch(input, rate, speed);
+    const level = speed === 1 && !pitch ? 1 : rms(input) / (rms(output) || 1);
     const gain = level * 10 ** (db / 20);
     for (let i = 0; i < output.length; i++) {
       const sample = output[i] * gain;
@@ -91,6 +139,6 @@ const Delivery = (() => {
     return output;
   }
 
-  return { original, changes, changed, frequency, timeline, render };
+  return { original, pairs, changed, plan, excerpt, render };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Delivery;

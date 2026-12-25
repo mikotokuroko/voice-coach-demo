@@ -58,7 +58,7 @@ test('all three sample boundaries include equality, but the duration threshold e
 const starts = [0,56607,116255,168142].map(n => n / 24);
 const ends = [51807,111455,163342,225186].map(n => n / 24);
 function seek(pattern, ms, speed, windowMs = 3000) {
-  const plan = Delivery.timeline(starts, ends, speed);
+  const plan = Delivery.plan(speed);
   const result = V.restoreExample(pattern, ms, plan.locks, { ...V.settings, windowMs }, plan.apply);
   return { ...result, plan };
 }
@@ -66,12 +66,14 @@ function seek(pattern, ms, speed, windowMs = 3000) {
 test('slowing a committed sentence moves later audio, gaps and future locks together', () => {
   const queued = seek('crossing', 3500, .8);
   assert.equal(queued.trial.read(3500).pending, 3);
-  assert.deepEqual(queued.plan.starts, starts);
-  assert.deepEqual(queued.plan.ends, ends);
+  for (let i = 0; i < 4; i++) {
+    near(queued.plan.starts[i], starts[i]);
+    near(queued.plan.ends[i], ends[i]);
+  }
   const { plan, delivered } = seek('crossing', 7050, .8);
   assert.deepEqual(delivered, [3]);
   near(plan.starts[2], starts[2]);
-  near(plan.ends[2] - plan.starts[2], (ends[2] - starts[2]) / .8);
+  near(plan.ends[2] - plan.starts[2], Delivery.pairs[2].B.duration / .8);
   assert.ok(plan.ends[2] > 7050);
   near(plan.locks[2], plan.ends[2]);
   near(plan.starts[3] - plan.ends[2], 200);
@@ -82,15 +84,15 @@ test('slowing a committed sentence moves later audio, gaps and future locks toge
 test('all seven simulations, 41 windows and nine speeds keep gaps and target the next unlocked sentence', () => {
   for (const pattern of ['crossing','mixed','sustained','neutral','brief','late','last']) {
     for (let windowMs = 1000; windowMs <= 5000; windowMs += 100) {
-      const baseline = seek(pattern, 9382.75, 1, windowMs);
+      const baseline = seek(pattern, 16000, 1, windowMs);
       for (let rate = 80; rate <= 120; rate += 5) {
         const speed = rate / 100;
-        const { plan, delivered } = seek(pattern, 12000, speed, windowMs);
+        const { plan, delivered } = seek(pattern, 16000, speed, windowMs);
         assert.deepEqual(delivered, baseline.delivered);
         assert.deepEqual(seek(pattern, plan.duration, speed, windowMs).delivered, delivered);
         for (let i = 0; i < 4; i++) {
           const length = ends[i] - starts[i];
-          near(plan.ends[i] - plan.starts[i], delivered.includes(i + 1) ? length / speed : length);
+          near(plan.ends[i] - plan.starts[i], delivered.includes(i + 1) ? Delivery.pairs[i].B.duration / speed : length);
           if (i) near(plan.starts[i] - plan.ends[i - 1], 200);
           if (i < 3) near(plan.locks[i], plan.ends[i]);
         }
@@ -116,7 +118,7 @@ const line3 = pcm('comparisons/blind-spot').slice(0, 47087);
 test('neutral is a true bypass, gain works both ways and loud peaks stay bounded', () => {
   assert.equal(Delivery.changed(Delivery.original), false);
   assert.equal(Delivery.render(line3, 24000, Delivery.original), line3);
-  for (const field of [{ words: true }, { pitch: 1 }, { speed: .95 }, { db: -1 }]) {
+  for (const field of [{ pitch: 1 }, { speed: .95 }, { db: -1 }]) {
     assert.equal(Delivery.changed({ ...Delivery.original, ...field }), true);
   }
   for (const gain of [-6, -1, 1, 6]) {
@@ -160,24 +162,91 @@ test('speed changes elapsed time while preserving level and the periodicity of v
   }
 });
 
-test('every prewritten alternative has audio at every pitch and matches its slot and original RMS', () => {
-  const a = pcm('comparisons/mirrors'), b = pcm('comparisons/blind-spot');
-  const lines = [a.slice(0,51807), a.slice(56607), b.slice(0,47087), b.slice(51887)];
-  const banks = [];
-  for (let pitch = 0; pitch <= 6; pitch++) {
-    const bank = pcm('valence/words-' + pitch);
-    let offset = 0;
-    for (const original of pitch ? [...lines, lines[0]] : lines) {
-      const y = bank.subarray(offset, offset + original.length);
-      assert.equal(y.length, original.length);
-      near(db(y, original), 0, .002);
-      assert.ok(y.some((v,i) => Math.abs(v - original[i]) > .1));
-      for (const prev of banks) {
-        if (offset < prev.length) assert.ok(y.some((v,i) => Math.abs(v - prev[offset + i]) > .1));
-      }
-      offset += original.length;
+function recording() {
+  const file = readFileSync(join(__dirname, '../audio/valence/instructions.wav'));
+  assert.equal(file.readUInt16LE(22), 2);
+  assert.equal(file.readUInt32LE(24), 48000);
+  assert.equal(file.readUInt16LE(34), 16);
+  assert.equal(file.readUInt32LE(40), 27 * 48000 * 4);
+  return [0, 1].map(channel => {
+    const data = new Float32Array((file.length - 44) / 4);
+    for (let i = 0; i < data.length; i++) data[i] = file.readInt16LE(44 + i * 4 + 2 * channel) / 32768;
+    return data;
+  });
+}
+
+const channels = recording();
+
+test('eight separate takes have intact starts and ends, level matching and complete parallel instructions', () => {
+  const clips = Delivery.pairs.flatMap(pair => [pair.A, pair.B]).sort((a,b) => a.offset - b.offset);
+  assert.equal(new Set(clips.map(c => c.text)).size, 8);
+  for (const [i, {A, B}] of Delivery.pairs.entries()) {
+    const checks = [
+      [/two mirror/i, /paused/i, /compare/i], [/blue van/i], [/blind spot/i, /replay/i],
+      [/mirror/i, /cyclist/i, /why/i]
+    ][i];
+    for (const check of checks) {
+      assert.match(A.text, check);
+      assert.match(B.text, check);
     }
-    assert.equal(bank.length, offset);
-    banks.push(bank);
+    assert.match(A.text, /\.$/);
+    assert.match(B.text, /\?$/);
+  }
+  let end = 0;
+  for (const clip of clips) {
+    assert.ok(clip.offset > end);
+    end = clip.offset + clip.duration;
+    assert.ok(end <= 27000);
+    const x = Delivery.excerpt(channels, 48000, clip);
+    assert.equal(x.length, Math.round(clip.duration * 48));
+    near(rms(x), .052, .00001);
+    assert.ok(rms(x.subarray(0, 960)) < .01);
+    assert.ok(rms(x.subarray(-960)) < .01);
+    assert.ok(x.every(v => Number.isFinite(v) && Math.abs(v) < .90));
+  }
+});
+
+// Compare matching voiced frames instead of a median over two different
+// sets of vowels. Use normalized correlation, so a gain change cannot
+// change which frames qualify. The median tolerates WSOLA time offsets.
+function pitchChange(x, y, rate) {
+  const changes = [];
+  function period(signal, fraction) {
+    const left = Math.round(fraction * signal.length);
+    const right = left + Math.round(rate * .023);
+    let prev = 0;
+    for (let lag = Math.floor(rate / 550); lag < rate / 110; lag++) {
+      let energy = 0, cross = 0;
+      for (let j = left; j < right; j += 5) {
+        const a = signal[j], b = signal[j + lag];
+        energy += a*a + b*b;
+        cross += a*b;
+      }
+      const r = 2 * cross / (energy + 1e-10);
+      if (prev > .70 && r < prev) return lag - 1;
+      prev = r;
+    }
+    return null;
+  }
+  for (let i = 1; i <= 195; i++) {
+    const at = i / 200;
+    const p = period(x, at), q = period(y, at);
+    if (p && q) changes.push(12 * Math.log2(p / q));
+  }
+  assert.ok(changes.length > 40);
+  return changes.sort((a,b) => a-b)[Math.floor(changes.length / 2)];
+}
+
+test('version B supports independent pitch, speed and level without changing the source', () => {
+  for (const { B } of Delivery.pairs) {
+    const x = Delivery.excerpt(channels, 48000, B);
+    for (const [pitch, speed, gain] of [[0,.8,0],[0,1.2,0],[2,1,0],[6,1,0],[2,.8,-3],[0,1,6]]) {
+      const y = Delivery.render(x, 48000, { pitch, speed, db: gain });
+      assert.equal(y.length, Math.round(x.length / speed));
+      assert.ok(y.every(v => Number.isFinite(v) && Math.abs(v) <= 1));
+      near(db(y,x), gain, .08);
+      near(pitchChange(x, y, 48000), pitch, .25);
+    }
+    assert.deepEqual(x, Delivery.excerpt(channels, 48000, B));
   }
 });

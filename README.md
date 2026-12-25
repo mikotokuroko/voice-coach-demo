@@ -1,23 +1,41 @@
 # Voice coach
 
-[Valence](https://mikotokuroko.github.io/voice-coach-demo/) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
-**Valence** opens on a synthetic example called **Crossing**. Press **Play** to hear four sentences. The first cue arrives at 3.5 s during sentence 2. Sentence 2 finishes unchanged. Sentence 3 plays two semitones higher with the default settings. **Emotions** keeps the separate manual examples. Switching tabs stops playback and releases the camera.
+## Hear the decision
 
-## Compare one change at a time
+1. Open **Valence** and press **Play**. The default **Crossing** example uses synthetic readings and needs no camera.
+2. At 3.0 s exactly half the window is Negative. At 3.5 s the share reaches about 67%. Sentence 2 finishes in A. The cue queues B for sentence 3, which locks at 4.644 s and starts at 4.844 s. The sequence is **A → A → B → A**.
+3. Choose **View feedback** after playback. Select a sentence to see when it locked, which instruction played and why. Try **Neutral** for four A versions or **Too late** for a cue after the final lock.
 
-Choose **Reset voice**, adjust one control, then use **Original** and **Adapted** to hear the selected sentence. The **Compare** menu is for listening only. In the lesson, the time of the cue determines which sentence changes.
+## Compare instructions
 
-| Control | Range | Neutral | Default |
-| --- | --- | --- | --- |
-| Pitch | 0 to +6 semitones, step 1 | 0 | +2 |
-| Speed | 0.80× to 1.20×, step 0.05× | 1.00× | 1.00× |
-| Volume | −6 to +6 dB, step 1 dB | 0 dB | 0 dB |
-| Wording | Keep original or Replace words | Keep original | Keep original |
+Each [pair](delivery.js) asks for the same action in a fictional replay. A gives a direct instruction and B asks a question. Both are complete, pre-authored recordings. The choice is automatic. In **Compare instructions**, select a sentence and press A or B to listen without affecting the lesson. Sentence 1 always starts in A, so its B version is available only for preview.
 
-Try **Replace words** on sentence 3 to compare “Find the blind spot in this replay” with “Mark the blind spot in this replay.” Sentence 2 swaps “Identify” for “Decide” and sentence 4 swaps “Explain” for “Tell me.” For the synthetic “two mirrors” / “three mirrors” test, select sentence 1. Its alternative is preview-only because the opening sentence starts before any evidence is available. Use factually accurate instructions in real driving contexts.
+| Sentence | A · Default | B · On an eligible cue |
+| --- | --- | --- |
+| 1 | Compare the two mirrors in the paused scene. | In this paused scene, how do the two mirror views compare? |
+| 2 | Identify which one shows the blue van. | Which of the two mirrors shows the blue van? |
+| 3 | Find the blind spot in this replay. | In the replay, where is the driver’s blind spot? |
+| 4 | Explain why the mirror misses the cyclist. | Why can’t the driver see the cyclist in the mirror? |
 
-Combine settings to test them together. With all four neutral, the cue still appears and the original audio plays. Settings lock during setup, playback and pause. Stop with the square to edit them. **Reset voice** leaves the window length unchanged.
+The optional voice controls apply only to B. They start neutral so you can hear the alternative instruction on its own. These are exploratory controls. No experimental treatment or benefit has been established.
+
+| Control | Range | Default |
+| --- | --- | --- |
+| Pitch | 0 to +6 semitones, step 1 | 0 |
+| Speed | 0.80× to 1.20×, step 0.05× | 1.00× |
+| Volume | −6 to +6 dB, step 1 dB | 0 dB |
+
+To isolate one voice control, preview B, adjust that control and preview B again. Settings lock during setup, playback and pause. Stop with the square to edit them. **Reset voice** preserves the window length and automatic A/B selection.
+
+## Driving feedback dashboard
+
+**Lane changes** shows six fictional manoeuvres. Mirror checks occur on 5 of 6, signals on 6 of 6 and shoulder checks on 4 of 6. The example feedback highlights missed shoulder checks on lane changes 2 and 5. These values stay fixed across runs. There is no connection to a vehicle, simulator or participant record.
+
+**Instruction timeline** shows decisions calculated from synthetic readings. The initial **Illustrated example** uses the default Crossing pattern. After a synthetic lesson finishes, **Last synthetic playback** shows the choices and timing from that run. **Synthetic timeline review** identifies a run reconstructed by seeking. The triangle marks cue receipt, which can be a few milliseconds after the scoring window ends. Select any segment to compare both scripts and see the reason for the selection. The gaps represent 200 ms of silence.
+
+The dashboard keeps only the last completed synthetic run in this tab’s memory. Reloading restores the illustrated example. Camera use and single-sentence previews never populate the dashboard. The driving example cannot show whether an instruction improved performance.
 
 ## How a cue is calculated
 
@@ -83,7 +101,7 @@ In **Crossing**, each interval lasts 0.5 s. The 3.0 s reading labels the interva
 | At | Window (s) | Labels in time order | Negative time / window | Decision |
 | --- | --- | --- | --- | --- |
 | 3.0 s | [0, 3.0) | 0 0 1 1 0 1 | 1.5 / 3 = 50% | No cue |
-| 3.5 s | [0.5, 3.5) | 0 1 1 0 1 1 | 2 / 3 ≈ 67% | Queue sentence 3 |
+| 3.5 s | [0.5, 3.5) | 0 1 1 0 1 1 | 2 / 3 ≈ 67% | Queue B for sentence 3 |
 
 Select **3.0 s** in the demo and press **→** on the timeline to check **3.5 s**. Under **How scores work**, choose **Inspect timeline values**. The timing comparison allows 0.000001 ms for roundoff.
 
@@ -93,29 +111,29 @@ A missing, multiple, partial or poorly lit face, an invalid reading, a duplicate
 
 ### 4. Queue the next unlocked sentence
 
-The first qualifying window queues the selected settings for the next sentence still unlocked **when the result arrives**. Each later sentence locks 200 ms before it starts. At normal speed, sentences 2, 3 and 4 lock at 2.159, 4.644 and 6.806 s and start at 2.359, 4.844 and 7.006 s. The 3.5 s cue leaves sentence 2 unchanged and targets sentence 3.
+The first qualifying window queues **version B** for the next sentence still unlocked **when the result arrives**. A plays by default. Each later sentence locks 200 ms before it starts. With all A, sentences 2, 3 and 4 lock at 2.159, 4.644 and 6.806 s and start at 2.359, 4.844 and 7.006 s. In Crossing, choosing the longer B recording for sentence 3 moves the fourth lock to 7.694 s and its start to 7.894 s at 1.00×.
 
-A cue survives valid dips and expires 3 s after receipt. If scheduling is over 65 ms late, the original plays and the unexpired cue can move to the next open sentence with the same deadline. **No sentence left** ends the cue. It never carries into a replay. After application or expiry, full valid windows must stay at or below 50% for at least 1 s before another majority can trigger.
+A cue survives valid dips and expires 3 s after receipt. If scheduling is over 65 ms late, A plays and the unexpired cue can move to the next open sentence with the same deadline. **No sentence left** ends the cue. It never carries into a replay. After application or expiry, full valid windows must stay at or below 50% for at least 1 s before another majority can trigger.
 
 ## Playback and review
 
-The [player](lesson.js) preloads synthetic WAVs and schedules original sentences on the Web Audio clock. It uses no browser speech synthesis or installed voices. Pitch variants use offline [Praat resynthesis](https://praat.org/manual/Manipulation.html) with the pitch tier scaled by `2^(semitones/12)` and RMS level restored. Hz labels are rounded median voiced F0 of the source takes. The [speed control](delivery.js) uses waveform-similarity overlap-add at unity playback rate and restores RMS before applying gain `10^(dB/20)`. A soft limiter above 0.90 protects peaks. Perceived pitch, timbre and loudness can vary.
+The [player](lesson.js) preloads one synthetic recording and schedules complete sentences on the Web Audio clock. It uses no browser speech synthesis or installed voices. Each take is level-matched with an 8 ms fade at the edges. For a speed change, [delivery.js](delivery.js) uses waveform-similarity overlap-add (WSOLA) to keep the original pitch. For an intentional pitch change it stretches the audio before resampling by `2^(semitones/12)`. It restores RMS before applying gain `10^(dB/20)` and limits peaks above 0.90. Pitch shifts are approximate and perceived loudness can vary.
 
-Only a committed speed change moves later starts and locks. All three gaps remain 200 ms. For example, at 0.80×, sentence 3 grows from 1.962 to 2.452 s and sentence 4 begins at 7.496 s. Seek to 7.1 s to hear the rest of sentence 3.
+Only a locked B selection moves subsequent starts and locks. At 0.80×, sentence 3 in B lasts 3.563 s and sentence 4 begins at 8.606 s. Seek to 7.1 s to hear the rest of sentence 3. All three gaps stay at 200 ms.
 
-**Pause** or drag to inspect the outlined window. Coral marks Negative, slate marks Other and blank space means no evidence. With the timeline focused, **← / →** step by measurement, **Home / End** jump to either end and **Space** pauses or resumes. Seeking rebuilds the synthetic decisions in time order. Rewinding before a cue removes its marker and edits. Replay starts a fresh trial.
+**Pause** or drag to inspect the outlined window. Coral marks Negative, slate marks Other and blank space means no evidence. With the timeline focused, **← / →** step by measurement, **Home / End** jump to either end and **Space** pauses or resumes. Seeking rebuilds the synthetic decisions in time order. Rewinding before a cue removes its marker and restores A. Replay starts a fresh trial.
 
 | Synthetic pattern | Outcome at default settings |
 | --- | --- |
-| Crossing | Tie at 3.0 s, cue for sentence 3 at 3.5 s |
-| Mixed | Two negative readings in every three, cue for sentence 3 |
-| Late signal | Negative from 4 s, cue for sentence 4 |
+| Crossing | Tie at 3.0 s, cue for B on sentence 3 at 3.5 s |
+| Mixed | Two negative readings in every three, cue for B on sentence 3 |
+| Late signal | Negative from 4 s, cue for B on sentence 4 |
 | Too late | Negative from about 6.33 s, no sentence left |
-| Sustained | Negative throughout, one cue for sentence 3 |
+| Sustained | Negative throughout, one cue for B on sentence 3 |
 | Brief dip | One negative interval, no cue |
 | Neutral | All Other, no cue |
 
-**Start camera** loads the model and all voice options before asking for video permission. Use one well-lit face. Pausing stops analysis while the preview stays on. Review is limited to elapsed time, using only temporary interval labels and cue decisions in this tab. No video or scores are replayed. Returning to live input requires a fresh window. Committed choices stay fixed. The square stops the current lesson. **Stop camera**, Escape or leaving the tab ends capture.
+**Start camera** loads the model and all voice options before asking for video permission. Use one well-lit face. Pausing stops analysis while the preview stays on. Review is limited to elapsed time, using only temporary interval labels and cue decisions in this tab. No video or scores are replayed. Returning to live input requires a fresh window. Committed choices stay fixed. The square stops the current lesson. **Stop camera**, Escape, switching demos or leaving the browser tab ends capture.
 
 ## Confusion simulation
 
@@ -140,7 +158,7 @@ Use the camera only with consent. The app requests video only. The worker proces
 
 ## Assets and local use
 
-The drawings are original synthetic illustrations. The original English replies were synthesized offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), using the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). The alternative takes reuse synthetic speech from this demo, with a new synthetic “three” from Sound in the opening comparison. Pitch adjustments were rendered offline with [Praat via Parselmouth](https://parselmouth.readthedocs.io/).
+The drawings are original synthetic illustrations. The eight Valence instructions use one synthetic speaker in the unedited [Sound recording](audio/valence/instructions.wav). The offsets and durations in [delivery.js](delivery.js) select whole utterances at playback. The separate manual examples use offline [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) speech with the `af_heart` voice through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and offline pitch adjustments with [Praat via Parselmouth](https://parselmouth.readthedocs.io/).
 
 The [upstream ONNX file](https://github.com/serengil/deepface_models/releases/download/v1.0/facial_expression_model_weights.onnx) has SHA-256 `2131942f16003c515f6b1fb09827f9eef111048f033bcc477fbb71f0d446f2a9`. The bundled version accepts channels-first input by removing the initial NHWC-to-NCHW transpose. All 16 parameter tensors are unchanged. See the [DeepFace license](engine/DEEPFACE-LICENSE.txt) and [upstream model notes](https://github.com/serengil/deepface_models).
 
@@ -150,6 +168,6 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [lo
 
 ## Reproduce the checks
 
-With Node 20 or later, run `node --test tests/*.test.cjs` from the repository root. This checks the thresholds, missing inputs, deadlines, all synthetic patterns across the window and speed ranges, audio levels and pitch preservation.
+With Node 20 or later, run `node --test tests/*.test.cjs` from the repository root. This checks the thresholds, missing inputs, deadlines, the A/B schedule for all synthetic patterns across the window and speed ranges, every recorded take, audio levels and pitch preservation.
 
-With the local server running, install Playwright in a test environment (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Run `node tests/browser.cjs` locally or `node tests/browser.cjs --live` against the published site. Use `--webkit` for an installed Playwright WebKit browser. The browser must support Web Audio. The test compares decoded samples, follows the clock through the slowed third sentence and its 200 ms gap, then checks the manual examples. A canvas streaming the bundled synthetic illustration exercises the real camera worker without a physical camera.
+With the local server running, install Playwright in a test environment (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Run `node tests/browser.cjs` locally or `node tests/browser.cjs --live` against the published site. Use `--webkit` for an installed Playwright WebKit browser. The browser must support Web Audio. The test compares both previews with the scheduled audio, pauses and seeks within a slowed B sentence, checks the following 200 ms gap, verifies the dashboard against the playback decisions and exercises the manual examples. A canvas streaming the bundled synthetic illustration exercises the real camera worker without a physical camera.

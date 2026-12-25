@@ -89,12 +89,12 @@ const WindowView = (() => {
     marks.replaceChildren();
     blocks.replaceChildren();
     sequence('Cue only above 50% negative time', 'Current sentence',
-      'Finishes unchanged', 'Next available sentence', detail);
+      'Finishes unchanged', 'Next unlocked sentence', detail);
   }
 
   function noTarget(late) {
     sequence('Cue only above 50% negative time', late ? 'Sentence 4' : 'All sentences',
-      late ? 'Already locked' : 'No majority', late ? 'No sentence left' : 'No cue', 'Original voice');
+      late ? 'Already locked' : 'No majority', late ? 'No sentence left' : 'No cue', 'Version A');
   }
 
   function explain(done = false) {
@@ -105,7 +105,7 @@ const WindowView = (() => {
       const paused = panel.dataset.phase === 'paused';
       sequence(status, done ? 'All sentences' : sentence(part || 1),
         done ? 'Finished' : paused ? 'Paused' : 'Playing', !done && part < config.starts.length && outcome === 'waiting' ?
-          'Next sentence' : 'No change', 'Original voice');
+          'Next sentence' : 'No change', 'Version A');
       return;
     }
     const { heading, source, note, target } = cue;
