@@ -53,10 +53,22 @@ function stop(finished = false) {
 // Keep the last example on screen when returning to Emotions. Only an
 // explicit press on an example or play button can start its audio.
 function select(key, restore = false) {
+  const panel = ['valence', 'scores', 'dashboard', 'video'].includes(key) ? key : 'emotions';
+  const demo = byID('valence');
+  const methods = byID('scores');
+  // The worksheet can inspect a paused synthetic timeline. Other switches
+  // release all media, including any camera session.
+  const reading = panel === 'scores' && !demo.hidden && !session && demo.dataset.mode === 'synthetic';
+  const returning = panel === 'valence' && !methods.hidden;
   if (session) endCamera(session, '', false);
-  stop();
-  lesson.hide();
-  const panel = ['valence', 'dashboard', 'video'].includes(key) ? key : 'emotions';
+  if (reading) lesson.pauseForScores();
+  else if (!returning) {
+    stop();
+    lesson.hide();
+    if (panel === 'scores') lesson.show();
+  }
+  methods.hidden = panel !== 'scores';
+  demo.hidden = panel !== 'valence';
   emotions.hidden = panel !== 'emotions';
   byID('dashboard').hidden = panel !== 'dashboard';
   Film.show(panel === 'video');
@@ -65,13 +77,13 @@ function select(key, restore = false) {
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   }
-  if (panel === 'video') return;
+  if (panel === 'video' || panel === 'scores') return;
   if (panel === 'dashboard') {
     Feedback.show();
     return;
   }
   if (panel === 'valence') {
-    lesson.show();
+    if (!returning) lesson.show();
     return;
   }
   if (restore && selected === key) return;
@@ -126,10 +138,10 @@ function play() {
 
 function route() {
   const name = location.hash.slice(1);
-  const key = name === 'dashboard' || name === 'video' ? name : name === 'emotions' ? 'happy'
+  const key = ['dashboard', 'scores', 'video'].includes(name) ? name : name === 'emotions' ? 'happy'
     : choices.some(button => button.dataset.key === name) ? name : 'valence';
   select(key, true);
-  if (key === 'video') window.scrollTo(0, 0);
+  if (['video', 'scores', 'valence'].includes(key)) window.scrollTo(0, 0);
 }
 
 function activate(tab) {
@@ -140,7 +152,7 @@ function activate(tab) {
   select(key, true);
 }
 
-for (const [id, destination] of [['open-feedback', 'dashboard-tab'], ['back-to-lesson', 'valence-tab']]) {
+for (const [id, destination] of [['open-feedback', 'dashboard-tab'], ['back-to-lesson', 'valence-tab'], ['close-scores', 'valence-tab']]) {
   byID(id).addEventListener('click', () => {
     const tab = byID(destination);
     activate(tab);

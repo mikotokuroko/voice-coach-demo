@@ -68,7 +68,7 @@ const lesson = (() => {
       pending === i + 1 ? 'B queued · Waiting for the lock' :
       i === 0 ? 'The lesson always starts with A. B is preview only.' :
       locked ? 'Selected ' + (b ? 'B · Cue accepted' : 'A · No cue at the lock') :
-      'A plays by default. A cue queues B for the next unlocked sentence.';
+      'A by default · B on cue';
   }
 
   function displaySettings() {
@@ -802,5 +802,10 @@ const lesson = (() => {
   patterns.addEventListener('change', () => {
     if (!active && !camera) reset(true);
   });
-  return { show, hide, stop, prepare, setup, connect, disconnected };
+  function pauseForScores() {
+    if (active?.sample || active?.failure || panel.dataset.phase === 'loading') stop();
+    else if (active && !active.paused) inspect(position(active));
+  }
+
+  return { show, hide, stop, pauseForScores, prepare, setup, connect, disconnected };
 })();

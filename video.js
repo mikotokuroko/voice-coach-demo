@@ -21,7 +21,7 @@ const Film = (() => {
   function show(visible) {
     panel.hidden = !visible;
     if (visible) {
-      if (!movie.poster) movie.poster = 'video/poster.webp';
+      if (!movie.poster) movie.poster = 'video/poster.webp?v=2';
       highlight(position);
     } else if (movie.hasAttribute('src')) {
       // Stop outstanding media requests before a possible camera session.
@@ -30,6 +30,7 @@ const Film = (() => {
       movie.replaceChildren();
       movie.load();
       movie.controls = false;
+      movie.classList.remove('with-captions');
       start.hidden = false;
       start.setAttribute('aria-label', position ? 'Resume video' : 'Play video');
       error.hidden = true;
@@ -53,6 +54,13 @@ const Film = (() => {
     });
   }
 
+  function fitCaptions() {
+    const showing = [...movie.textTracks].some(track =>
+      ['captions', 'subtitles'].includes(track.kind) && track.mode === 'showing');
+    movie.classList.toggle('with-captions', showing && movie.hasAttribute('src'));
+  }
+  movie.textTracks.addEventListener('change', fitCaptions);
+  movie.textTracks.addEventListener('addtrack', fitCaptions);
   movie.addEventListener('loadedmetadata', () => {
     if (position) movie.currentTime = position;
     // Safari can surface the embedded MP4 subtitles. Offer WebVTT elsewhere.
@@ -61,7 +69,7 @@ const Film = (() => {
     track.kind = 'captions';
     track.label = 'English';
     track.srclang = 'en';
-    track.src = 'video/english.vtt';
+    track.src = 'video/english.vtt?v=2';
     movie.append(track);
   });
   movie.addEventListener('timeupdate', () => {

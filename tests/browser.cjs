@@ -101,19 +101,48 @@ async function run() {
     assert.equal(await versions(), 'AAAA');
     assert.equal(await line(3), await id('preview-a').textContent());
     assert.match(await id('pair-note').textContent(), /B queued/);
-    await click('calculation summary');
+    await page.locator('a.see-formulas').click();
     await page.waitForURL(url + '#scores');
+    await id('scores').waitFor({ state: 'visible' });
     assert.equal(await id('scores-url').inputValue(), url + '#scores');
     assert.equal(await data('queued'), '3');
     const blocks = await id('scores .segments').evaluateAll(rows => rows.map(row => row.textContent.trim()));
     assert.deepEqual(blocks, ['001101', '011011']);
+    assert.equal(await id('scores-tab').getAttribute('aria-selected'), 'true');
+    assert.ok(await id('valence').isHidden());
+    const formula = name => id(name + ' .substitution').textContent();
+    assert.equal(await formula('check-neg'), '0.28 + 0.08 + 0.24 + 0.23 = 0.83');
+    assert.equal(await formula('check-val'), '0.06 − 0.83 = −0.77');
+    assert.equal(await formula('check-margin'), '0.28 − 0.08 = 0.20');
+    assert.equal(await id('choice-play').textContent(), 'Play 3B');
+    assert.ok(await id('cross-fraction').isVisible());
+    await click('use-neutral');
+    assert.equal(await formula('check-margin'), '0.20 − 0.26 = −0.06');
+    assert.equal(await id('scores .failed').count(), 1);
+    assert.equal(await id('scores .failed').getAttribute('id'), 'check-margin');
+    assert.equal(await id('choice-play').textContent(), 'Play 3A');
+    assert.equal(await id('scores .segments').last().textContent(), '011010');
+    assert.ok(await id('neutral-fraction').isVisible());
+    assert.equal(await data('queued'), '3');
+    for (const width of [320, 390, 781, 960, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      assert.ok(await page.evaluate(() => {
+        const cells = document.querySelectorAll('#scores .definition, #scores .substitution, #scores .segments');
+        return document.documentElement.scrollWidth <= innerWidth &&
+          [...cells].every(cell => cell.scrollWidth <= cell.clientWidth + 2);
+      }), 'Formula layout at ' + width + ' px');
+    }
+    await click('use-crossing');
+    assert.equal(await id('scores .failed').count(), 0);
     await click('inspect-scores');
     assert.ok(await id('window-equation').isVisible());
     const rows = await id('score-rows tr').allTextContents();
     assert.match(rows[0], /3\.0–3\.5 s28%8%24%6%23%3%8%0\.83−0\.770\.20Negative/);
     assert.match(rows[1], /0\.65−0\.60−0\.06Other/);
     assert.match(await id('window-equation').textContent(), /2 s ÷ 3.0 s ≈ 67%/);
-    await click('calculation summary');
+    await click('close-scores');
+    assert.equal(await data('phase'), 'paused');
+    assert.equal(await data('queued'), '3');
     await key('ArrowLeft');
     assert.equal(await data('queued'), '');
     assert.equal(await id('cue-marks path').count(), 0);
@@ -371,7 +400,13 @@ async function run() {
           document.getElementById('valence').dataset.phase === 'listening';
       }, null, { timeout: 10000 });
       assert.equal(requests.length, loaded);
-      await click('camera');
+      if (call === 3) {
+        await click('scores-tab');
+        assert.ok(await id('scores').isVisible());
+        assert.equal(await id('valence-score').textContent(), '—');
+        assert.equal(await data('mode'), 'synthetic');
+        await click('valence-tab');
+      } else await click('camera');
       assert.ok(await page.evaluate(n => {
         clearInterval(refresh);
         return cameraCalls === n && stream.getTracks().every(t => t.readyState === 'ended');
@@ -389,22 +424,29 @@ async function run() {
     assert.ok(await film.isVisible());
     assert.equal(await film.getAttribute('src'), null);
     assert.equal(await page.locator('.chapters button').count(), 10);
-    assert.ok(!requests.some(x => /\.(mp4|vtt)$/.test(x)));
+    assert.ok(!requests.some(x => /\.(mp4|vtt)(?:\?|$)/.test(x)));
     if (await film.evaluate(v => v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"'))) {
-      await page.locator('[data-seconds="372"]').click();
+      await page.locator('[data-seconds="177"]').click();
       await page.waitForFunction(() => {
         const v = document.getElementById('walkthrough');
-        return !v.paused && v.readyState >= 2 && v.currentTime > 372.1;
+        return !v.paused && v.readyState >= 2 && v.currentTime > 177.1;
       });
-      near(await film.evaluate(v => v.duration), 628, 0.1);
-      assert.equal(await page.locator('.chapters [aria-current]').getAttribute('data-seconds'), '372');
-      await page.locator('[data-seconds="67"]').click();
+      near(await film.evaluate(v => v.duration), 360, 0.1);
+      assert.equal(await page.locator('.chapters [aria-current]').getAttribute('data-seconds'), '177');
+      await page.locator('[data-seconds="39"]').click();
       await page.waitForFunction(() => {
         const v = document.getElementById('walkthrough');
-        return !v.seeking && v.currentTime > 67.1 && v.currentTime < 127;
+        return !v.seeking && v.currentTime > 39.1 && v.currentTime < 77;
       });
-      assert.ok(await film.evaluate(v => Array.from(v.textTracks)
-        .some(t => t.kind === 'subtitles' || t.kind === 'captions')));
+      await film.evaluate(v => {
+        const track = [...v.textTracks].find(t => t.kind === 'subtitles' || t.kind === 'captions');
+        track.mode = 'showing';
+      });
+      await page.waitForFunction(() => {
+        const v = document.getElementById('walkthrough');
+        return v.classList.contains('with-captions') &&
+          [...v.textTracks].some(track => track.mode === 'showing' && track.cues?.length >= 73);
+      });
       console.log('PASS video playback, direct chapter start, backward seek and caption track');
     }
     await page.locator('.film-info a').click();

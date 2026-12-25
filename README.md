@@ -1,16 +1,16 @@
 # Voice coach
 
-[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Watch the video](https://mikotokuroko.github.io/voice-coach-demo/#video) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Formulas](https://mikotokuroko.github.io/voice-coach-demo/#scores) · [Watch the video](https://mikotokuroko.github.io/voice-coach-demo/#video) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
 ## Watch the walkthrough
 
-[Why does sentence 3 change?](https://mikotokuroko.github.io/voice-coach-demo/#video) follows one synthetic example from the seven scores to the next recorded instruction. The 10:28 ManimGL film has English captions and ten chapters. Choose **6:12** for the rolling window or **8:45** to hear both versions. Select **How scores work** for the equations.
+[How the coach chooses B](https://mikotokuroko.github.io/voice-coach-demo/#video) follows the equations through one synthetic replay. The **6:00** ManimGL film has English captions and ten chapters. Jump to **2:57** to see the window cross 50% or **4:36** to hear both versions.
 
 The [MP4](video/the-next-sentence.mp4), [captions](video/english.vtt) and poster are hosted with the demo. The video starts only when you press play or choose a chapter. Switching tabs stops playback and keeps your place in memory. The film uses synthetic narration and the demo’s example recordings.
 
 ## Hear the decision
 
-1. Open **Valence** and press **Play**. The default **Crossing** example uses synthetic readings and needs no camera.
+1. Open **Demo** and press **Play**. The default **Crossing** example uses synthetic readings and needs no camera.
 2. At 3.0 s exactly half the window is Negative. At 3.5 s the share reaches about 67%. Sentence 2 finishes in A. The cue queues B for sentence 3, which locks at 4.644 s and starts at 4.844 s. The sequence is **A → A → B → A**.
 3. Choose **View feedback** after playback. Select a sentence to see when it locked, which instruction played and why. Try **Neutral** for four A versions or **Too late** for a cue after the final lock.
 
@@ -45,7 +45,7 @@ The dashboard keeps only the last completed synthetic run in this tab’s memory
 
 ## How a cue is calculated
 
-[Open **How scores work** in the demo](https://mikotokuroko.github.io/voice-coach-demo/#scores). Each valid interval gets a binary label. A cue requires **more than half of a full window’s duration** to be labelled Negative.
+[Open **Formulas**](https://mikotokuroko.github.io/voice-coach-demo/#scores). Each valid interval gets a binary label. A cue requires **more than half of a full window’s duration** to be labelled Negative.
 
 This prototype uses DeepFace facial-expression scores as a proxy. The thresholds are experimental. They have no scientific validation, and there is no established conversion to iMotions AFFDEX. These scores cannot establish feelings, confusion or driving outcomes.
 
@@ -109,7 +109,7 @@ In **Crossing**, each interval lasts 0.5 s. The 3.0 s reading labels the interva
 | 3.0 s | [0, 3.0) | 0 0 1 1 0 1 | 1.5 / 3 = 50% | No cue |
 | 3.5 s | [0.5, 3.5) | 0 1 1 0 1 1 | 2 / 3 ≈ 67% | Queue B for sentence 3 |
 
-Select **3.0 s** in the demo and press **→** on the timeline to check **3.5 s**. Under **How scores work**, choose **Inspect timeline values**. The timing comparison allows 0.000001 ms for roundoff.
+Select **3.0 s** in the demo and press **→** on the timeline to check **3.5 s**. Open **Formulas** and choose **Inspect demo timeline** to check the paused example. **Neutral leads** changes only the 3.0 s reading in the worked example. It produces a final 0, a 50% tie at 3.5 s and version A for sentence 3. Return to **Demo** to resume from the same point. The timing comparison allows 0.000001 ms for roundoff.
 
 **Gaps and resets.** The [camera worker](engine/detect.js) runs the DeepFace ONNX model locally using OpenCV.js and WebAssembly. It scales one complete face to 224 × 224, converts to grayscale and resizes to 48 × 48 without eye alignment. The camera targets three readings per second with one inference in flight. Synthetic patterns other than Crossing use this cadence too.
 
@@ -127,7 +127,7 @@ The [player](lesson.js) preloads one synthetic recording and schedules complete 
 
 Only a locked B selection moves subsequent starts and locks. At 0.80×, sentence 3 in B lasts 3.563 s and sentence 4 begins at 8.606 s. Seek to 7.1 s to hear the rest of sentence 3. All three gaps stay at 200 ms.
 
-**Pause** or drag to inspect the outlined window. Coral marks Negative, slate marks Other and blank space means no evidence. With the timeline focused, **← / →** step by measurement, **Home / End** jump to either end and **Space** pauses or resumes. Seeking rebuilds the synthetic decisions in time order. Rewinding before a cue removes its marker and restores A. Replay starts a fresh trial.
+**Pause** or drag to inspect the outlined window. Coral marks Negative, blue marks Other and blank space means no evidence. With the timeline focused, **← / →** step by measurement, **Home / End** jump to either end and **Space** pauses or resumes. Seeking rebuilds the synthetic decisions in time order. Rewinding before a cue removes its marker and restores A. Replay starts a fresh trial.
 
 | Synthetic pattern | Outcome at default settings |
 | --- | --- |

@@ -1,663 +1,281 @@
 WEBVTT
 
-00:00.320 --> 00:02.605
-[Coach] Identify which one
-shows the blue van.
+00:00.450 --> 00:04.750
+At 3 seconds, exactly half
+the window is marked negative.
 
-00:03.650 --> 00:06.990
-Our driver frowns
-halfway through that sentence.
+00:05.180 --> 00:09.500
+Half a second later,
+that share reaches 67%.
 
-00:07.980 --> 00:09.870
-Will the next one change?
+00:10.320 --> 00:12.500
+The coach queues version B.
 
-00:10.250 --> 00:12.110
-Let’s follow one reading,
+00:12.950 --> 00:16.580
+The key is what that last
+half second represents.
 
-00:12.110 --> 00:14.640
-taken at exactly 3 seconds.
+00:17.380 --> 00:22.040
+Here's the reading at three seconds
+in the demo's synthetic replay.
 
-00:15.150 --> 00:18.640
-From this one picture,
-we get seven scores.
+00:22.480 --> 00:27.260
+DeepFace gives seven scores for facial
+expressions. These are estimates.
 
-00:18.800 --> 00:22.640
-They’re estimates.
-Only the driver knows how they feel.
+00:27.800 --> 00:33.750
+If the total is within 0.005 of one,
+divide each score by that total.
 
-00:23.205 --> 00:27.190
-Imagine sharing 100 little squares
-among those seven labels.
+00:34.180 --> 00:38.480
+The seven resulting values are
+the inputs to three separate checks.
 
-00:27.555 --> 00:32.040
-Each square stands for 1%
-of the total score.
+00:39.620 --> 00:42.700
+First, look at the four scores in coral.
 
-00:32.385 --> 00:33.780
-Look at angry.
+00:43.080 --> 00:49.240
+We add angry, disgust, fear
+and sad. Their sum, N, is 0.83.
 
-00:33.780 --> 00:36.890
-It gets 28 of the 100.
+00:49.860 --> 00:56.430
+We require at least 0.65. A low
+happy score alone isn't enough.
 
-00:37.135 --> 00:39.540
-Divide 28 by 100.
+00:57.380 --> 01:01.620
+Next, we compare that sum with
+happy, the only positive term.
 
-00:39.540 --> 00:42.120
-That’s 0.28.
+01:02.000 --> 01:07.500
+Valence, V, is happy minus
+N. Here it lands at −0.77.
 
-00:42.120 --> 00:44.850
-Same share, different scale.
+01:07.960 --> 01:12.750
+The cutoff is −0.50 or
+lower. This reading passes.
 
-00:45.265 --> 00:47.870
-On this scale, zero means no squares,
+01:13.570 --> 01:16.600
+Neutral and surprise
+enter the next check.
 
-00:47.870 --> 00:50.290
-and one means all of them.
+01:17.380 --> 01:21.650
+The margin compares the strongest
+single score on each side.
 
-00:52.600 --> 00:55.990
-The model’s seven numbers
-should add up to 1.
+01:22.050 --> 01:27.430
+Angry leads the four negative labels.
+Neutral leads the other three.
 
-00:56.400 --> 00:58.000
-For small rounding errors,
+01:27.830 --> 01:32.390
+The difference, M, is
+20 percentage points.
 
-00:58.000 --> 01:00.990
-we divide each score by the total.
+01:32.800 --> 01:36.460
+A lead of five points or more passes.
 
-01:01.350 --> 01:05.420
-Our total is already 1,
-so the shares stay the same.
+01:37.360 --> 01:41.660
+The three tests work together.
+Each one accepts equality.
 
-01:07.300 --> 01:11.040
-Now watch what happens
-to these four rows.
+01:42.220 --> 01:47.160
+If every check passes, the label
+is Negative. We write that as one.
 
-01:11.245 --> 01:13.840
-Angry gives us 28 squares.
+01:48.200 --> 01:51.060
+Otherwise, we write zero, for Other.
 
-01:13.840 --> 01:15.590
-Disgust adds 8.
+01:52.130 --> 01:54.560
+The timeline uses just that label.
 
-01:16.035 --> 01:20.140
-That’s 36. Fear adds another 24.
+01:57.050 --> 01:59.350
+Here's why the margin
+can change the decision.
 
-01:20.600 --> 01:22.190
-We’re up to 60.
+01:59.800 --> 02:04.660
+In this comparison, the sum reaches
+the cutoff and valence still passes.
 
-01:22.535 --> 01:26.550
-How many do we have once we add sad?
+02:05.060 --> 02:10.040
+But neutral scores 26%. The
+strongest negative label gets 20%.
 
-01:28.145 --> 01:31.840
-60 plus 23 makes 83.
+02:10.520 --> 02:15.550
+That gives a negative margin.
+The reading is labelled Other.
 
-01:31.995 --> 01:35.800
-That’s our negative share.
-We’ll call it N.
+02:16.350 --> 02:20.800
+Back in the replay, our reading
+at three seconds earned a one.
 
-01:36.850 --> 01:38.550
-For this reading to count,
+02:21.200 --> 02:26.540
+At 3.5 seconds, the next
+reading earns a zero.
 
-01:38.550 --> 01:41.640
-we need at least 65 squares.
+02:26.990 --> 02:31.500
+The earlier reading labels
+the interval that just ended.
 
-01:41.895 --> 01:44.340
-Exactly 65 would pass.
+02:31.910 --> 02:35.590
+The new zero starts the next interval.
 
-01:44.340 --> 01:47.590
-Our 83 clears the mark.
+02:36.400 --> 02:40.800
+Now we can measure how much
+time was labelled negative.
 
-01:48.350 --> 01:50.855
-This check stops a small group
-from winning
+02:41.160 --> 02:46.830
+W is the window length. Δt is
+the part of each interval inside it.
 
-01:50.855 --> 01:53.390
-just because happy is even smaller.
+02:47.220 --> 02:52.790
+Multiply each duration by its label.
+Only the negative intervals contribute.
 
-01:53.500 --> 01:58.190
-Imagine 60 negative squares
-with just 5 for happy.
+02:53.100 --> 02:56.540
+Divide by W to get the share, R.
 
-01:58.400 --> 02:01.790
-A big lead, but too few squares.
+02:57.400 --> 03:01.900
+The window must be full. Here we're
+using the default three seconds.
 
-02:02.000 --> 02:03.760
-Back to our 83.
+03:02.300 --> 03:08.400
+At 3 seconds, one negative stretch lasts
+a second. Another lasts half a second.
 
-02:03.760 --> 02:06.590
-How much does happy push back?
+03:08.840 --> 03:14.600
+That's precisely 50%. This time
+the rule is strict. No cue.
 
-02:07.275 --> 02:11.440
-Let’s turn the squares
-into steps on a number line.
+03:16.030 --> 03:19.400
+Slide the window forward
+by half a second.
 
-02:11.545 --> 02:15.490
-Start at zero.
-Happy moves us 6 steps to the right.
+03:19.830 --> 03:24.960
+The first blue interval drops
+out. Our coral interval comes in.
 
-02:15.785 --> 02:19.890
-Now take the 83 negative steps
-to the left.
+03:25.400 --> 03:29.490
+We now have two negative
+seconds, with a break in between.
 
-02:20.055 --> 02:23.540
-The first 6 bring us back to zero.
+03:29.900 --> 03:33.540
+That clears the threshold
+and queues the change.
 
-02:23.925 --> 02:26.450
-That leaves 77 more steps.
+03:34.450 --> 03:39.360
+Even spacing can hide an important
+difference. Keep the same six labels.
 
-02:26.450 --> 02:28.640
-Where will we land?
+03:39.890 --> 03:42.610
+Give each blue interval 0.75 seconds.
 
-02:29.400 --> 02:31.140
-77 steps left of zero.
+03:44.220 --> 03:49.260
+Four intervals are still negative,
+but they cover only half the window.
 
-02:31.140 --> 02:34.090
-That’s what the minus sign tells us.
+03:50.250 --> 03:53.590
+Counting readings would
+give the wrong decision.
 
-02:34.225 --> 02:36.290
-Each step is one hundredth.
+03:54.420 --> 03:59.320
+Now suppose the camera loses
+the face. That gap has no label.
 
-02:36.290 --> 02:40.190
-So we land at −0.77.
+03:59.850 --> 04:04.980
+Invalid data clears the window
+and cancels any pending cue.
 
-02:40.915 --> 02:45.290
-We call this position valence, or V.
+04:05.290 --> 04:09.380
+So does a gap or delay
+over 0.75 seconds.
 
-02:45.455 --> 02:49.190
-It’s the happy share
-minus the negative share.
+04:09.750 --> 04:12.650
+A fresh, full window is required.
 
-02:49.405 --> 02:53.640
-Neutral and surprise move us neither way.
-Keep them for later.
+04:13.330 --> 04:18.720
+At 3.5 seconds, the coach is
+still asking about the blue van.
 
-02:54.275 --> 02:55.865
-For the second check,
+04:19.080 --> 04:24.160
+The coach looks for the first sentence
+whose recording hasn't been locked in.
 
-02:55.865 --> 02:59.090
-we have to reach at least 50 steps
-to the left.
+04:24.610 --> 04:29.200
+Each choice locks 200
+milliseconds before playback.
 
-02:59.285 --> 03:01.030
-That’s minus one half,
+04:29.660 --> 04:35.480
+Sentence three locks at about 4.64
+seconds. It's still available.
 
-03:01.030 --> 03:03.790
-or farther left. We made it.
+04:36.300 --> 04:39.700
+Both recordings ask for
+the same action. Here's A.
 
-03:04.100 --> 03:05.820
-Here’s why we check.
+04:40.020 --> 04:41.982
+3A · Find the blind spot in this replay.
 
-03:05.820 --> 03:08.940
-Suppose we had 65 negative squares,
+04:42.550 --> 04:47.050
+Now listen to sentence two finish,
+followed by the selected version B.
 
-03:08.985 --> 03:12.440
-but 20 for happy.
-How far left would we get?
+04:47.490 --> 04:49.775
+2A · Identify which
+one shows the blue van.
 
-03:13.235 --> 03:16.690
-Only 45. That’s 5 short.
+04:49.975 --> 04:52.825
+3B · In the replay, where
+is the driver’s blind spot?
 
-03:17.245 --> 03:19.340
-Our reading passes both checks.
+04:53.450 --> 04:55.760
+Only the third instruction changes.
 
-03:19.340 --> 03:22.540
-But we’ve been adding
-four scores together.
+04:57.420 --> 05:02.630
+The cue can wait three seconds from
+arrival. A brief dip doesn't cancel it.
 
-03:22.800 --> 03:27.640
-Could a single label on the other side
-still beat every one of them?
+05:03.100 --> 05:08.600
+It ends if time runs out or
+there's no unlocked sentence left.
 
-03:27.945 --> 03:32.090
-To find out, separate those same squares
-back into rows.
+05:10.600 --> 05:12.320
+Here we used the cue once.
 
-03:32.350 --> 03:34.840
-Pick the longest row in each group.
+05:12.800 --> 05:18.530
+Before another can fire, full windows
+must stay at half or below for a second.
 
-03:37.315 --> 03:40.040
-On the negative side, angry leads with 28.
-
-03:40.040 --> 03:42.240
-Fear is on the same team.
-
-03:42.345 --> 03:44.390
-On the other side,
-
-03:44.390 --> 03:46.790
-neutral’s 8 beats 6 and 3.
-
-03:46.955 --> 03:50.740
-Line up the two winners
-and remove the matching squares.
-
-03:51.000 --> 03:54.490
-28 minus 8 leaves 20.
-
-03:54.935 --> 03:57.450
-We call that lead the margin.
-
-03:57.450 --> 03:59.590
-Here it’s 20 percentage points.
-
-04:00.325 --> 04:03.190
-We need a lead of at least 5 points
-
-04:03.190 --> 04:05.290
-to rule out a near tie.
-
-04:05.380 --> 04:07.450
-Our 20 points pass.
-
-04:07.450 --> 04:09.890
-But look what can happen.
-
-04:10.185 --> 04:13.660
-The four negative rows add up to 65,
-
-04:13.660 --> 04:15.590
-and happy gets 5.
-
-04:15.785 --> 04:18.020
-That’s a 60-point advantage.
-
-04:18.020 --> 04:21.790
-But the longest negative row
-has only 20.
-
-04:22.045 --> 04:24.350
-Neutral has 26.
-
-04:26.195 --> 04:28.660
-Let’s put our original reading back.
-
-04:28.660 --> 04:30.490
-83 in the group.
-
-04:30.700 --> 04:34.290
-77 steps left. A lead of 20.
-
-04:34.650 --> 04:36.380
-All three checks pass,
-
-04:36.380 --> 04:39.590
-so the reading gets one label. Negative.
-
-04:39.825 --> 04:42.790
-If any check fails, even by a little,
-
-04:42.790 --> 04:44.540
-the label is Other.
-
-04:44.765 --> 04:48.890
-A smile and a neutral expression
-can both land there.
-
-04:49.085 --> 04:51.190
-Now comes the switch in units.
-
-04:51.190 --> 04:53.840
-This square means Negative at 3 seconds.
-
-04:54.135 --> 04:58.840
-It tells us nothing yet about
-how long that label will count.
-
-04:59.125 --> 05:02.990
-Watch for the next reading.
-It arrives at 3.5 seconds.
-
-05:03.315 --> 05:07.640
-Only now can we measure the gap
-between the two readings.
-
-05:07.895 --> 05:11.790
-It’s half a second.
-Which label gets that time?
-
-05:12.345 --> 05:13.820
-The label at the start.
-
-05:13.820 --> 05:16.740
-So this entire half second is Negative.
-
-05:17.065 --> 05:18.980
-The new reading is Other.
-
-05:18.980 --> 05:22.990
-It starts the next stretch,
-which has no length yet.
-
-05:23.145 --> 05:24.610
-Notice what stayed behind.
-
-05:24.610 --> 05:27.740
-The 83 was a share of the scores.
-
-05:27.850 --> 05:30.010
-Here we’re measuring a share of time.
-
-05:31.275 --> 05:35.490
-Let’s rewind and build
-the same strip from the start.
-
-05:35.650 --> 05:38.920
-In this example we get
-a reading every half second.
-
-05:38.920 --> 05:40.740
-The first two say Other.
-
-05:40.900 --> 05:44.840
-Then two say Negative.
-There’s a break. Then Negative again.
-
-05:45.050 --> 05:47.770
-Is there enough time
-here to make a decision?
-
-05:48.905 --> 05:50.670
-We need a full window.
-
-05:51.250 --> 05:53.760
-This frame holds the last 3 seconds.
-
-05:53.760 --> 05:55.740
-That’s the demo’s usual setting.
-
-05:56.005 --> 06:00.190
-We can choose anything
-from 1 to 5 seconds.
-
-06:00.405 --> 06:04.690
-At 2.5 seconds,
-part of the frame is still empty.
-
-06:04.995 --> 06:08.390
-Now the clock reaches three.
-The frame is full.
-
-06:08.695 --> 06:11.790
-How much of that time was Negative?
-
-06:12.350 --> 06:14.040
-Slide the red pieces together.
-
-06:14.040 --> 06:16.940
-One second here,
-and half a second there.
-
-06:17.095 --> 06:19.990
-That’s 1.5 seconds out of 3.
-
-06:19.990 --> 06:21.790
-Divide to find the share.
-
-06:21.915 --> 06:26.090
-Exactly one half, or 50%.
-Will the coach switch?
-
-06:27.305 --> 06:30.100
-No. The rule asks for more than half.
-
-06:30.100 --> 06:32.740
-A tie leaves the next sentence alone.
-
-06:33.300 --> 06:37.890
-Now keep your eye on the two ends
-as we slide the frame.
-
-06:38.065 --> 06:42.390
-On the left,
-half a second of Other falls out.
-
-06:42.675 --> 06:45.110
-On the right,
-our red half second comes in.
-
-06:45.110 --> 06:47.190
-The frame is still 3 seconds wide.
-
-06:47.500 --> 06:50.890
-What happened to the amount of red inside?
-
-06:51.585 --> 06:54.590
-It grew from 1.5 seconds to 2.
-
-06:55.195 --> 06:59.890
-2 seconds divided by 3 is about 67%.
-
-07:00.150 --> 07:04.240
-That’s more than half.
-So the coach gets a cue to switch.
-
-07:04.500 --> 07:07.160
-Notice the blue gap in the middle.
-
-07:07.160 --> 07:10.390
-The two red stretches
-don’t have to touch.
-
-07:10.595 --> 07:13.400
-Even though the newest reading is Other,
-
-07:13.400 --> 07:16.790
-the last 3 seconds have a red majority.
-
-07:17.350 --> 07:19.650
-One detail is easy to miss
-
-07:19.650 --> 07:22.140
-because our readings are evenly spaced.
-
-07:22.345 --> 07:26.380
-Imagine the very same labels,
-but the red stretches are shorter.
-
-07:26.380 --> 07:28.040
-Did the count change?
-
-07:28.200 --> 07:29.620
-Still four red pieces.
-
-07:29.620 --> 07:33.340
-But each blue piece lasts 0.75 seconds.
-
-07:33.635 --> 07:37.590
-That leaves exactly half for red. No cue.
-
-07:37.745 --> 07:39.310
-It’s the length that matters.
-
-07:40.235 --> 07:42.870
-A single brief spike is too short, too.
-
-07:42.870 --> 07:45.040
-But what if the face disappears?
-
-07:45.250 --> 07:49.340
-We can’t call missing time blue.
-We don’t know what happened.
-
-07:49.600 --> 07:52.780
-So we clear the window,
-cancel any waiting cue,
-
-07:52.780 --> 07:55.090
-and start over with fresh readings.
-
-07:55.195 --> 07:59.020
-A gap over 0.75 seconds resets it too.
-
-07:59.020 --> 08:01.640
-So does a reading older than that.
-
-08:02.300 --> 08:04.750
-So what does that cue actually change?
-
-08:04.750 --> 08:07.390
-Follow it down to the coach’s recording.
-
-08:07.575 --> 08:09.640
-At 3.5 seconds,
-
-08:09.640 --> 08:12.940
-the coach is still asking
-about the blue van.
-
-08:13.100 --> 08:17.390
-That sentence is already playing.
-It finishes exactly as it started.
-
-08:17.550 --> 08:21.750
-The cue waits for the next choice
-that’s still open.
-
-08:21.750 --> 08:23.590
-Here, that’s sentence 3.
-
-08:24.285 --> 08:27.210
-Back in our replay,
-the signal stays valid,
-
-08:27.210 --> 08:29.040
-so the cue can wait.
-
-08:29.145 --> 08:31.640
-It has 3 seconds from arrival.
-
-08:31.640 --> 08:34.740
-Ours arrived at 3.5.
-
-08:34.895 --> 08:37.340
-So it would expire at 6.5.
-
-08:37.340 --> 08:39.440
-Sentence 3 locks well before then.
-
-08:39.650 --> 08:42.290
-If there’s no open sentence left,
-
-08:42.290 --> 08:44.640
-the cue simply ends.
-
-08:45.235 --> 08:49.260
-There are two complete recordings
-of the same instruction.
-
-08:49.260 --> 08:50.790
-Here’s version A.
-
-08:51.050 --> 08:53.012
-[Coach] Find the blind spot
-in this replay.
-
-08:53.635 --> 08:57.590
-And here’s the question
-we recorded as version B.
-
-08:57.930 --> 09:00.780
-[Coach] In the replay,
-where is the driver’s blind spot?
-
-09:01.595 --> 09:03.600
-Same task. Different wording.
-
-09:03.600 --> 09:06.490
-Listen for the change after the van.
-
-09:07.650 --> 09:09.809
-[Coach] Compare the two mirrors
-in the paused scene.
-
-09:10.009 --> 09:12.294
-[Coach] Identify which one
-shows the blue van.
-
-09:12.494 --> 09:15.344
-[Coach] In the replay,
-where is the driver’s blind spot?
-
-09:15.544 --> 09:17.921
-[Coach] Explain why
-the mirror misses the cyclist.
-
-09:19.225 --> 09:22.150
-Did you hear the blue van
-sentence finish?
-
-09:22.150 --> 09:24.440
-That’s when the choice locked in.
-
-09:24.645 --> 09:27.190
-A fifth of a second later, version B began.
-
-09:27.190 --> 09:29.790
-It’s longer,
-so the last sentence moved back.
-
-09:30.225 --> 09:34.290
-The cue was used once.
-The last sentence stayed in A.
-
-09:34.495 --> 09:36.020
-To allow another switch,
-
-09:36.020 --> 09:38.290
-full windows must first stay
-
-09:38.290 --> 09:40.790
-at half or below for a second.
-
-09:41.255 --> 09:43.630
+05:19.170 --> 05:24.480
 We kept the voice settings unchanged
-
-09:43.630 --> 09:46.590
 so you could hear the wording alone.
 
-09:46.800 --> 09:51.690
-You can also raise the pitch
-in small steps called semitones.
+05:24.630 --> 05:28.500
+Pitch shifts the voice
+by a number of semitones.
 
-09:51.805 --> 09:54.240
-Speed changes how long
-the recording lasts.
+05:28.900 --> 05:33.200
+Speed changes the duration.
+Volume adjusts the level.
 
-09:54.240 --> 09:56.490
-Volume changes how loud it sounds.
+05:33.620 --> 05:37.640
+You can test each one
+independently on version B.
 
-09:56.565 --> 09:58.690
-Each control is independent.
+05:38.400 --> 05:42.950
+The dashboard traces the decision
+back to that last half second.
 
-09:58.690 --> 10:01.540
-These are options to test.
+05:43.400 --> 05:48.450
+It pushed the window past 50% while
+sentence three was still open.
 
-10:02.305 --> 10:05.950
-On the dashboard, the third sentence
-is the one that changed.
+05:48.960 --> 05:53.560
+The driving figures are fictional,
+and the thresholds are experimental.
 
-10:05.950 --> 10:07.790
-We can trace that back.
+05:54.010 --> 05:56.904
+The calculation explains
+the choice of recording.
 
-10:08.045 --> 10:10.940
-That last red half second
-took the total
-
-10:10.940 --> 10:13.740
-from 1.5 seconds to 2.
-
-10:14.035 --> 10:16.060
-The driving figures below are made up.
-
-10:16.060 --> 10:18.540
-They can’t tell us if the change helped.
-
-10:18.650 --> 10:20.550
-These cutoffs are experimental.
-
-10:20.550 --> 10:23.510
-The calculation tells us
-which sentence to play.
-
-10:23.510 --> 10:27.040
-Only the driver
-can tell us how they feel.
+05:56.904 --> 05:59.620
+It can't establish
+feelings or effectiveness.
