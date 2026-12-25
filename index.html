@@ -8,7 +8,7 @@
   <meta name="description" content="Compare two full versions of each instruction, see when a cue selects the next sentence, and explore a synthetic driving feedback dashboard.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
@@ -315,7 +315,7 @@
           <div class="reading">
             <video id="live" muted playsinline autoplay hidden aria-label="Live camera preview"></video>
             <div>
-              <h3 title="Happy minus angry, disgust, fear and sad. An experimental expression score.">Latest valence</h3>
+              <h3 title="Happy − (angry + disgust + fear + sad)">Latest valence</h3>
               <div class="score-line"><strong id="valence-score">—</strong><span id="sample-class"></span></div>
             </div>
           </div>
@@ -542,17 +542,13 @@
         </div>
       </div>
       <div class="method-end">
-        <p>The cutoffs are experimental. Expression scores cannot establish feelings, and there is no validated conversion to iMotions AFFDEX.</p>
         <button type="button" id="close-scores">Back to demo <span aria-hidden="true">→</span></button>
       </div>
     </section>
 
     <section id="dashboard" role="tabpanel" aria-labelledby="dashboard-tab" hidden>
       <div class="review-heading">
-        <div>
-          <h2 tabindex="-1" id="feedback-title">Driving feedback</h2>
-          <p>A prototype with six fictional lane changes. No driving data was collected.</p>
-        </div>
+        <h2 tabindex="-1" id="feedback-title">Driving feedback</h2>
         <button type="button" id="back-to-lesson">Back to lesson <span aria-hidden="true">→</span></button>
       </div>
       <section class="drive-review" aria-labelledby="metrics-heading">
@@ -590,7 +586,6 @@
           </div>
         </div>
         <p id="review-settings"></p>
-        <p class="review-limit">The driving example is independent of the voice demo. This preview cannot establish whether a version improves driving.</p>
       </section>
     </section>
     <section id="video" role="tabpanel" aria-labelledby="video-tab" hidden>

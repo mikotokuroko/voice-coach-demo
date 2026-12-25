@@ -516,7 +516,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
   .formula math { display: none; }
   .linear { display: inline; font-family: Georgia, serif; }
 }
-.overview, .method-head, .step-heading, .method-tools, .choice-control, .method-end {
+.overview, .method-head, .step-heading, .method-tools, .choice-control {
   display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap;
 }
 #lesson-title, #method-title, #film-title {
@@ -666,8 +666,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 .method-extras :is(summary,button):hover { color: var(--event); }
 .method-extras dl { display: grid; grid-template-columns: 9rem 1fr; margin: 0 0 18px; gap: 12px; font-size: .96rem; line-height: 1.5; }
 .method-extras dd { margin: 0; max-width: 78ch; color: var(--muted); }
-.method-end { padding-block: 14px; }
-.method-end p { max-width: 80ch; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+.method-end { display: flex; justify-content: flex-end; padding-top: 14px; }
 #window-equation { color: var(--event); font-weight: 620; font-variant-numeric: tabular-nums; margin-top: 10px; }
 .score-sheet { overflow-x: auto; margin-block: 16px; border-radius: 12px; background: var(--surface); }
 .score-sheet table { width: 100%; font-variant-numeric: tabular-nums; border-collapse: collapse; white-space: nowrap; text-align: right; }
@@ -866,7 +865,6 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 #feedback-title { font-size: clamp(1.65rem, 2.6vw, 2.1rem); letter-spacing: -.025em; }
 #dashboard p { color: #c6ced8; line-height: 1.46; }
 #dashboard h3 { font-size: 1.22rem; font-weight: 640; letter-spacing: -.012em; }
-#dashboard .review-heading p { margin-top: 6px; }
 .source-label { font-size: .91rem; letter-spacing: 0; font-weight: 540; color: #b6c6e3; }
 .drive-review {
   display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap);
@@ -917,9 +915,7 @@ button:disabled, select:disabled { cursor: default; opacity: .55; }
 .review-pair { display: grid; gap: 9px; }
 #dashboard .review-pair p { color: #f5f7fa; }
 .review-pair .chosen::after { content: 'Selected'; font-weight: 600; color: var(--event); font-size: .87rem; }
-#review-settings, .review-limit { font-size: .9rem; }
-#review-settings { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 13px; }
-.review-limit { margin-top: 5px; }
+#review-settings { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 13px; font-size: .9rem; }
 
 @media (max-height: 800px) and (min-width: 780px) {
   #valence { --guide-gap: 12px; }
