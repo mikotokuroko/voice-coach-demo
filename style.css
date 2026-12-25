@@ -877,3 +877,65 @@ strong .formula { color: inherit; }
   #neutral-settings { margin-left: 0; }
   #open-feedback { font-size: .87rem; padding-inline: 8px; }
 }
+
+/* The narrated example lives in its own tab. Keep the lesson free of media loads. */
+#video-tab { gap: 7px; }
+#video { --film-gap: clamp(16px, 2.1vw, 28px); padding-top: var(--film-gap); }
+.film-heading, .film-info {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+#film-title { font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.2; letter-spacing: -.03em; }
+.film-heading p, .film-info { color: var(--muted); line-height: 1.45; }
+.film-heading p { margin-top: 7px; }
+#video a, .method-intro a { color: var(--event); font-weight: 600; text-decoration: none; }
+#video a:hover, .method-intro a:hover { text-decoration: underline; text-underline-offset: 4px; }
+#video a:focus-visible, .method-intro a:focus-visible, #walkthrough:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+#download-film { display: inline-flex; align-items: center; gap: 8px; font-size: .96rem; min-height: 40px; }
+.film-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(278px, 27vw, 306px);
+  gap: var(--film-gap); margin-top: var(--film-gap); align-items: start;
+}
+.film-stage { position: relative; background: #0b1724; border-radius: 15px; }
+#walkthrough { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: inherit; }
+#walkthrough:fullscreen { object-fit: contain; background: #000; border-radius: 0; }
+#start-film { position: absolute; inset: 0; width: 100%; border-radius: inherit; color: #102923; }
+#start-film svg {
+  padding: 17px; width: clamp(50px, 5.3vw, 72px); height: auto; border-radius: 50%;
+  background: var(--event); box-shadow: 0 5px 28px #0006;
+}
+#start-film:hover svg { background: #a1f7e6; }
+.film-info { margin-top: 12px; font-size: .94rem; }
+#film-error { color: #ffb7a6; margin-top: 12px; }
+.chapters h3 { font-size: 1.15rem; letter-spacing: -.01em; margin: 0 0 9px 12px; }
+.chapters ol { list-style: none; padding: 0; margin: 0; }
+.chapters button {
+  gap: 12px; padding: 8px 12px; min-height: 41px; width: 100%; text-align: left;
+  justify-content: start; font-size: .95rem; line-height: 1.32; border-radius: 8px;
+}
+.chapters button span { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.chapters button:hover { background: var(--surface); }
+.chapters [aria-current] { color: var(--event); background: #1d3433; }
+.chapters [aria-current] span { color: inherit; font-weight: 650; }
+@media (max-width: 890px) {
+  .film-grid { grid-template-columns: minmax(0, 1fr); }
+  .chapters ol { display: grid; grid-template-columns: 1fr 1fr; }
+  .chapters button { min-height: 46px; }
+}
+@media (min-width: 681px) and (max-width: 840px) {
+  .tabs { gap: 15px; }
+  .tabs button { min-width: 88px; font-size: 1.06rem; }
+}
+@media (max-width: 680px) {
+  .tabs { justify-content: space-between; }
+  .tabs button { flex: 0 1 auto; padding: 0 3px; font-size: clamp(.86rem, 3.85vw, 1rem); }
+  #video-tab { gap: 4px; }
+  .chapters ol { display: block; }
+  .chapters h3 { margin-left: 0; }
+  .film-heading { gap: 4px; }
+  #download-film { min-height: 34px; }
+  #start-film svg { padding: 12px; }
+  .film-info { font-size: .87rem; gap: 6px; }
+}
+@media (max-width: 355px) {
+  #video-tab svg { display: none; }
+}

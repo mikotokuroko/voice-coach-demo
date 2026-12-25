@@ -33,6 +33,7 @@ function progress(fraction) {
 }
 
 function stop(finished = false) {
+  Film.pause();
   comparison.stop();
   pitchTrial.stop();
   lesson.stop();
@@ -55,20 +56,21 @@ function select(key, restore = false) {
   if (session) endCamera(session, '', false);
   stop();
   lesson.hide();
-  const isValence = key === 'valence';
-  const isDashboard = key === 'dashboard';
-  emotions.hidden = isValence || isDashboard;
-  byID('dashboard').hidden = !isDashboard;
+  const panel = ['valence', 'dashboard', 'video'].includes(key) ? key : 'emotions';
+  emotions.hidden = panel !== 'emotions';
+  byID('dashboard').hidden = panel !== 'dashboard';
+  Film.show(panel === 'video');
   for (const tab of tabs) {
-    const active = tab.getAttribute('aria-controls') === (isDashboard ? 'dashboard' : isValence ? 'valence' : 'emotions');
+    const active = tab.getAttribute('aria-controls') === panel;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   }
-  if (isDashboard) {
+  if (panel === 'video') return;
+  if (panel === 'dashboard') {
     Feedback.show();
     return;
   }
-  if (isValence) {
+  if (panel === 'valence') {
     lesson.show();
     return;
   }
@@ -124,9 +126,10 @@ function play() {
 
 function route() {
   const name = location.hash.slice(1);
-  const key = name === 'dashboard' ? 'dashboard' : name === 'emotions' ? 'happy'
+  const key = name === 'dashboard' || name === 'video' ? name : name === 'emotions' ? 'happy'
     : choices.some(button => button.dataset.key === name) ? name : 'valence';
   select(key, true);
+  if (key === 'video') window.scrollTo(0, 0);
 }
 
 function activate(tab) {

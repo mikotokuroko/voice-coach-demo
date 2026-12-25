@@ -379,8 +379,40 @@ async function run() {
       await phase('ready');
       assert.ok(await id('live').isHidden());
     }
-    assert.deepEqual(errors, []);
     console.log('PASS repeated camera starts, first frames and stream release');
+
+    // Metadata and captions must wait for a deliberate play action.
+    const film = id('walkthrough');
+    assert.ok(!requests.some(x => x.includes('/video/')));
+    await id('valence-tab').press('End');
+    assert.equal(new URL(page.url()).hash, '#video');
+    assert.ok(await film.isVisible());
+    assert.equal(await film.getAttribute('src'), null);
+    assert.equal(await page.locator('.chapters button').count(), 10);
+    assert.ok(!requests.some(x => /\.(mp4|vtt)$/.test(x)));
+    if (await film.evaluate(v => v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"'))) {
+      await page.locator('[data-seconds="372"]').click();
+      await page.waitForFunction(() => {
+        const v = document.getElementById('walkthrough');
+        return !v.paused && v.readyState >= 2 && v.currentTime > 372.1;
+      });
+      near(await film.evaluate(v => v.duration), 628, 0.1);
+      assert.equal(await page.locator('.chapters [aria-current]').getAttribute('data-seconds'), '372');
+      await page.locator('[data-seconds="67"]').click();
+      await page.waitForFunction(() => {
+        const v = document.getElementById('walkthrough');
+        return !v.seeking && v.currentTime > 67.1 && v.currentTime < 127;
+      });
+      assert.ok(await film.evaluate(v => Array.from(v.textTracks)
+        .some(t => t.kind === 'subtitles' || t.kind === 'captions')));
+      console.log('PASS video playback, direct chapter start, backward seek and caption track');
+    }
+    await page.locator('.film-info a').click();
+    await id('scores').waitFor();
+    assert.equal(new URL(page.url()).hash, '#scores');
+    assert.ok(await film.evaluate(v => v.paused && !v.hasAttribute('src')));
+    console.log('PASS on-demand video, keyboard navigation, return to scoring and media release');
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

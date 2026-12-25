@@ -1,6 +1,12 @@
 # Voice coach
 
-[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Watch the video](https://mikotokuroko.github.io/voice-coach-demo/#video) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+
+## Watch the walkthrough
+
+[Why does sentence 3 change?](https://mikotokuroko.github.io/voice-coach-demo/#video) follows one synthetic example from the seven scores to the next recorded instruction. The 10:28 ManimGL film has English captions and ten chapters. Choose **6:12** for the rolling window or **8:45** to hear both versions. Select **How scores work** for the equations.
+
+The [MP4](video/the-next-sentence.mp4), [captions](video/english.vtt) and poster are hosted with the demo. The video starts only when you press play or choose a chapter. Switching tabs stops playback and keeps your place in memory. The film uses synthetic narration and the demo’s example recordings.
 
 ## Hear the decision
 
@@ -170,4 +176,4 @@ Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [lo
 
 With Node 20 or later, run `node --test tests/*.test.cjs` from the repository root. This checks the thresholds, missing inputs, deadlines, the A/B schedule for all synthetic patterns across the window and speed ranges, every recorded take, audio levels and pitch preservation.
 
-With the local server running, install Playwright in a test environment (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Run `node tests/browser.cjs` locally or `node tests/browser.cjs --live` against the published site. Use `--webkit` for an installed Playwright WebKit browser. The browser must support Web Audio. The test compares both previews with the scheduled audio, pauses and seeks within a slowed B sentence, checks the following 200 ms gap, verifies the dashboard against the playback decisions and exercises the manual examples. A canvas streaming the bundled synthetic illustration exercises the real camera worker without a physical camera.
+With the local server running, install Playwright in a test environment (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Run `node tests/browser.cjs` locally or `node tests/browser.cjs --live` against the published site. Use `--webkit` for an installed Playwright WebKit browser. The browser must support Web Audio. With H.264/AAC support, the test also checks video playback, chapter jumps and the caption track. The test compares both previews with the scheduled audio, pauses and seeks within a slowed B sentence, checks the following 200 ms gap, verifies the dashboard against the playback decisions and exercises the manual examples. A canvas streaming the bundled synthetic illustration exercises the real camera worker without a physical camera.

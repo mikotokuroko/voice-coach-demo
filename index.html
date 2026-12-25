@@ -8,7 +8,7 @@
   <meta name="description" content="Compare two full versions of each instruction, see when a cue selects the next sentence, and explore a synthetic driving feedback dashboard.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
@@ -16,7 +16,8 @@
   <script src="delivery.js?v=17" defer></script>
   <script src="dashboard.js?v=17" defer></script>
   <script src="lesson.js?v=17" defer></script>
-  <script src="coach.js?v=17" defer></script>
+  <script src="video.js?v=1" defer></script>
+  <script src="coach.js?v=18" defer></script>
   <script src="camera.js?v=15" defer></script>
   <script src="scores.js?v=1" defer></script>
   <title>Voice coach · Response demo</title>
@@ -32,6 +33,7 @@
         <button type="button" id="valence-tab" role="tab" aria-controls="valence" aria-selected="true">Valence</button>
         <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="false" tabindex="-1">Emotions</button>
         <button type="button" id="dashboard-tab" role="tab" aria-controls="dashboard" aria-selected="false" tabindex="-1">Dashboard</button>
+        <button type="button" id="video-tab" role="tab" aria-controls="video" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path fill="currentColor" stroke="none" d="M8 5.5 15 10l-7 4.5Z"/></svg>Video</button>
       </div>
     </header>
     <noscript>Enable JavaScript to play the examples.</noscript>
@@ -268,7 +270,7 @@
             </button>
           </div>
           <input type="text" id="scores-url" aria-label="Link to How scores work" readonly hidden>
-          <p class="method-intro">The demo labels each valid interval <b>Negative</b> or <b>Other</b>. A cue requires <strong>more than 50% Negative time</strong> in a full window.</p>
+          <p class="method-intro">The demo labels each valid interval <b>Negative</b> or <b>Other</b>. A cue requires <strong>more than 50% Negative time</strong> in a full window. <a href="#video">Watch the walkthrough (10:28)</a></p>
 
           <section class="method-step">
             <h3><span>1</span> Normalize the seven model scores</h3>
@@ -554,6 +556,48 @@
         <p id="review-settings"></p>
         <p class="review-limit">The driving example is independent of the voice demo. This preview cannot establish whether a version improves driving.</p>
       </section>
+    </section>
+    <section id="video" role="tabpanel" aria-labelledby="video-tab" hidden>
+      <div class="film-heading">
+        <div>
+          <h2 id="film-title">Why does sentence 3 change?</h2>
+          <p>Follow one synthetic example from seven expression scores to version B.</p>
+        </div>
+        <a id="download-film" href="video/the-next-sentence.mp4" download="Voice-Coach-The-Next-Sentence.mp4">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          Download MP4
+        </a>
+      </div>
+      <div class="film-grid">
+        <div>
+          <div class="film-stage">
+            <video id="walkthrough" aria-labelledby="film-title" width="1920" height="1080" preload="none" playsinline></video>
+            <button type="button" id="start-film" aria-label="Play video">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M7 4Q7 2 9 3.1L22 11Q23.5 12 22 13L9 20.9Q7 22 7 20Z"/></svg>
+            </button>
+          </div>
+          <p id="film-error" role="alert" hidden>Playback failed. Try again or use Download MP4.</p>
+          <div class="film-info">
+            <span>10:28 <span aria-hidden="true">·</span> English captions</span>
+            <a href="#scores">How scores work <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <section class="chapters" aria-labelledby="chapters-title">
+          <h3 id="chapters-title">Chapters</h3>
+          <ol>
+            <li><button type="button" data-seconds="0"><span>0:00</span>Seven expression scores</button></li>
+            <li><button type="button" data-seconds="67"><span>1:07</span>Adding the negative scores</button></li>
+            <li><button type="button" data-seconds="127"><span>2:07</span>Valence on a number line</button></li>
+            <li><button type="button" data-seconds="197"><span>3:17</span>The margin and three checks</button></li>
+            <li><button type="button" data-seconds="289"><span>4:49</span>From a label to elapsed time</button></li>
+            <li><button type="button" data-seconds="372"><span>6:12</span>Why 50% isn’t enough</button></li>
+            <li><button type="button" data-seconds="437"><span>7:17</span>Uneven or missing readings</button></li>
+            <li><button type="button" data-seconds="482"><span>8:02</span>Which sentence changes?</button></li>
+            <li><button type="button" data-seconds="525"><span>8:45</span>Hear versions A and B</button></li>
+            <li><button type="button" data-seconds="581"><span>9:41</span>Voice controls and feedback</button></li>
+          </ol>
+        </section>
+      </div>
     </section>
   </main>
 </body>
