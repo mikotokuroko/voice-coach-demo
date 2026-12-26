@@ -1179,3 +1179,65 @@ body.interview-frame { height: 100vh; background: #0c1117; }
 @media (prefers-reduced-motion: reduce) {
   #clip-head { display: none; }
 }
+
+/* Live turn detection shares the Conversation Test tab with the reference. */
+.turn-mode { display: flex; gap: 5px; padding: 4px; width: fit-content; border-radius: 12px; background: var(--surface); margin: 0 0 23px; }
+.turn-mode button { padding: 10px 15px; border-radius: 9px; color: var(--muted); font-size: .93rem; font-weight: 600; min-height: 40px; }
+.turn-mode [aria-pressed=true] { background: #254540; color: #87f0db; }
+#turn-test h2 { font-size: clamp(1.55rem, 2.7vw, 2.1rem); letter-spacing: -.025em; line-height: 1.2; }
+.turn-grid { display:grid; grid-template-columns: minmax(0,1.55fr) minmax(315px,1fr); align-items:start; gap:clamp(28px,4vw,54px); margin-top:26px; }
+.turn-lab, .turn-side { min-width: 0; }
+#turn-test h3 { font-size: 1.15rem; letter-spacing: -.01em; line-height: 1.4; }
+.turn-top, .turn-axis, .turn-foot, .turn-controls, .turn-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.turn-top, .turn-axis, .turn-foot { justify-content: space-between; }
+.turn-controls button, #turn-review-stop { min-height: 44px; border-radius: 10px; padding: 10px 15px; border: 1px solid #627182; font-size: .97rem; font-weight: 600; }
+#turn-mic, #turn-play:enabled { background: var(--event); color:#102923; border-color:var(--event); }
+#turn-stop:enabled { color:#ffd2cb; border-color:#c59089; }
+#turn-file { border-color: transparent; color: var(--event); }
+.turn-fine, .turn-axis, .turn-foot, .turn-switch, #turn-clock, .turn-pick small {
+  font-size: .92rem; line-height:1.48; color:var(--muted);
+}
+.turn-fine { margin-block:12px; }
+.turn-panel { margin-top: 22px; padding:clamp(16px,2vw,25px); background:var(--surface); border-radius:18px; }
+#turn-stage { font-size:clamp(1.2rem,1.9vw,1.43rem); letter-spacing:-.02em; }
+.turn-panel:is([data-state=speaking],[data-state=resumed],[data-state=end]) #turn-stage { color:var(--event); }
+.turn-panel:is([data-state=pause],[data-state=uncertain],[data-state=candidate],[data-state=error]) #turn-stage { color:#ffcd84; }
+#turn-reason { min-height:2.72em; line-height:1.36; margin-top: 8px; color:var(--muted); }
+#turn-wave { display:block; width:100%; height:66px; margin:4px 0 6px; }
+#turn-words { font-size:1.13rem; line-height:1.5; margin:18px 0; border-top:1px solid #424b56; padding-top:15px; min-height:4em; overflow-wrap:anywhere; }
+.turn-foot { border-top:1px solid #424b56; padding-top:14px; }
+.turn-pick { text-align:left; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:3px; padding:13px 15px; border:1px solid #506173; border-radius:12px; width:100%; margin-top:12px; }
+.turn-pick span { color:var(--event); font-size:1rem; font-weight:610; }
+.turn-side section + section { margin-top:23px; border-top:1px solid #3c4248; padding-top:21px; }
+.turn-switch { gap:7px; cursor:pointer; }
+#turn-score { accent-color:var(--event); width:18px; height:18px; }
+#turn-about { margin-top:16px; }
+#turn-gate { min-height:2.96em; }
+.turn-results { margin-top:22px; }
+#turn-events { display:flex; flex-direction:column; max-height:275px; overflow:auto; overscroll-behavior:contain; }
+#turn-events button { min-height:44px; padding:8px; border-bottom:1px solid #3c4248; font-size:.95rem; color:#c6e1fa; text-align:start; justify-content:flex-start; }
+@media (hover:hover) {
+  .turn-pick:enabled:hover, #turn-events button:hover, .turn-controls button:enabled:hover, .turn-mode button[aria-pressed=false]:hover { background:#273039; }
+  #turn-mic:hover, #turn-play:enabled:hover { background:#8fefdc; }
+}
+@media (max-width:950px) {
+  .turn-grid { grid-template-columns:minmax(0,1fr); gap:23px; }
+}
+@media (max-width:530px) {
+  .turn-mode { width:100%; margin-bottom:17px; }
+  .turn-mode button { font-size:.87rem; padding:7px 8px; }
+  .turn-mode button:last-child { flex:1; }
+  .turn-grid { margin-top:17px; }
+  .turn-fine,.turn-pick small,.turn-axis,.turn-foot,.turn-switch,#turn-clock { font-size:.85rem; }
+  .turn-controls { gap:5px; }
+  .turn-controls button, #turn-review-stop { padding-inline:9px; font-size:.87rem; }
+  .turn-panel { margin-top:13px; }
+  #turn-wave { height:48px; }
+  #turn-words { font-size:1rem; margin-block:12px; padding-top:12px; }
+  #turn-test h3 { font-size:1.07rem; }
+  .turn-pick { padding:11px 13px; }
+}
+@media (max-width:365px) {
+  .turn-controls button { font-size:.8rem; padding-inline:6px; }
+  .turn-mode button { font-size:.81rem; padding-inline:5px; }
+}

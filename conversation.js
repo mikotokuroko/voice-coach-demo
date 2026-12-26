@@ -286,15 +286,28 @@ const Conversation = (() => {
     lesson.listenExample(pattern, report);
   }));
   function stop() {
+    TurnTest.stop();
     if (live && example) playExample('pause');
     else if (live) send('pause');
     stopCoach();
   }
   for (const link of panel.querySelectorAll('a')) link.addEventListener('click', stop);
+  const comparison = el('clip-comparison');
+  function switchMode(compare) {
+    stop();
+    el('turn-test').hidden = compare;
+    comparison.hidden = !compare;
+    el('listen-mode').setAttribute('aria-pressed', String(!compare));
+    el('compare-mode').setAttribute('aria-pressed', String(compare));
+    if (!compare) release();
+    else if (!frame && !example) load();
+  }
+  el('listen-mode').addEventListener('click', () => { if (!comparison.hidden) switchMode(false); });
+  el('compare-mode').addEventListener('click', () => { if (comparison.hidden) switchMode(true); });
   function show(visible) {
     panel.hidden = !visible;
-    if (!visible) release();
-    else if (!frame && !example) load();
+    if (!visible) { TurnTest.stop(); release(); }
+    else if (!comparison.hidden && !frame && !example) load();
   }
   return { show, stop };
 })();

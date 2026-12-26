@@ -8,7 +8,7 @@
   <meta name="description" content="Compare two full versions of each instruction, see when a cue selects the next sentence, and explore a synthetic driving feedback dashboard.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
@@ -17,7 +17,10 @@
   <script src="dashboard.js?v=17" defer></script>
   <script src="lesson.js?v=19" defer></script>
   <script src="video.js?v=2" defer></script>
-  <script src="conversation.js?v=1" defer></script>
+  <script src="turns.js?v=1" defer></script>
+  <script src="turn-engine.js?v=1" defer></script>
+  <script src="turn-test.js?v=1" defer></script>
+  <script src="conversation.js?v=2" defer></script>
   <script src="coach.js?v=20" defer></script>
   <script src="camera.js?v=15" defer></script>
   <script src="scores.js?v=2" defer></script>
@@ -634,6 +637,74 @@
     </section>
 
     <section id="conversation" role="tabpanel" aria-labelledby="conversation-tab" hidden>
+      <div class="turn-mode" role="group" aria-label="Conversation test mode">
+        <button type="button" id="listen-mode" aria-pressed="true">Live turns</button>
+        <button type="button" id="compare-mode" aria-pressed="false">Podcast &amp; coach comparison</button>
+      </div>
+      <div id="turn-test">
+        <h2>Has the speaker finished?</h2>
+        <p class="conversation-lead">Pause for three seconds mid-sentence, then keep talking. Watch the possible ending clear when speech returns.</p>
+        <div class="turn-grid">
+          <div class="turn-lab">
+            <div class="turn-controls">
+              <button type="button" id="turn-mic" aria-describedby="turn-privacy">Start microphone</button>
+              <button type="button" id="turn-stop" disabled>Stop</button>
+              <button type="button" id="turn-file">Open audio file</button>
+              <input type="file" id="turn-upload" accept="audio/*" hidden>
+            </div>
+            <p class="turn-fine" id="turn-privacy">English recognition runs on your device. First use loads about 45 MB. Nothing you say is uploaded or saved.</p>
+            <div class="turn-panel" data-state="idle" id="turn-panel">
+              <div class="turn-top">
+                <strong id="turn-stage" role="status">Ready to listen</strong>
+                <span id="turn-clock" role="timer">0:00</span>
+              </div>
+              <p id="turn-reason">Start the mic or try a recording.</p>
+              <div id="turn-visual">
+                <canvas width="1100" height="104" id="turn-wave" aria-label="Recent speech activity and pause markers"></canvas>
+                <div class="turn-axis"><span id="turn-axis">Last 10 seconds</span><span id="turn-quiet">Quiet 0.0 s</span></div>
+              </div>
+              <p id="turn-words">Recognized words will appear here.</p>
+              <div class="turn-foot"><span id="turn-mode-label">Mic off</span><span id="turn-total"></span></div>
+            </div>
+            <div class="turn-results" id="turn-results" hidden>
+              <div class="turn-top"><h3>Review the recording</h3>
+                <div class="turn-controls">
+                  <button type="button" id="turn-full">Play sample</button>
+                  <button type="button" id="turn-review-stop" hidden>Stop replay</button>
+                </div>
+              </div>
+              <p class="turn-fine" id="turn-review-note">Select a time to hear a few seconds around it. Possible handoffs use later words and can be wrong.</p>
+              <div id="turn-events"></div>
+            </div>
+          </div>
+          <div class="turn-side">
+            <section aria-labelledby="turn-try">
+              <h3 id="turn-try">Try a recording</h3>
+              <button type="button" class="turn-pick" id="turn-hesitation"><span>3-second hesitation</span><small>One synthetic speaker continues a question</small></button>
+              <button type="button" class="turn-pick" id="turn-podcast"><span>6-minute podcast</span><small>Hacker Public Radio · 0:00–6:00</small></button>
+              <p class="turn-fine">Dave Morriss &amp; MrX · <a href="https://hackerpublicradio.org/eps/hpr2905/index.html" target="_blank" rel="noopener">HPR 2905 ↗</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
+            </section>
+            <section aria-labelledby="turn-next" id="turn-next-panel">
+              <div class="turn-top"><h3 id="turn-next">Next coach line</h3>
+              <label class="turn-switch"><input type="checkbox" id="turn-score" checked> Simulate cue</label></div>
+              <p id="turn-gate" class="turn-fine">A simulated score can select B. A pause alone can’t start a reply.</p>
+              <div class="turn-controls">
+                <button type="button" id="turn-confirm" disabled>Mark end</button>
+                <button type="button" id="turn-play" disabled>Play next line</button>
+              </div>
+            </section>
+            <details class="test-method" id="turn-about">
+              <summary>How does it decide?</summary>
+              <p>Audio level estimates speech. After 0.65 s of quiet the app looks for a complete phrase in the local English transcript. The app waits at least 3.6 s for questions or explicit closings and 4.5 s for statements. This adds delay to protect thinking time.</p>
+              <p>Unclear words leave the turn open. Mark end is a human decision. Speech returning cancels a pending line. Only Play next line starts the coach. Use headphones so the mic won’t hear the coach.</p>
+              <p>The simulated cue uses the Demo’s three-second score window, independently of the mic. No camera runs here. The comparison view retains the original premarked On Being example and 200 ms recording gaps.</p>
+              <p>The audio test can miss soft speech and quick replies. It can’t identify speakers or tell whether someone is thinking. A possible handoff uses later words for review only. File analysis covers up to eight minutes. Use audio you have permission to process.</p>
+              <p>Podcast audio streams from <a href="https://archive.org/details/hpr2905" target="_blank" rel="noopener">Internet Archive ↗</a> only on request. The source recording was noise-reduced and amplified. Local speech recognition uses <a href="turn-model/LICENSE.txt" target="_blank" rel="noopener">Vosk</a>.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div id="clip-comparison" hidden>
       <h2 id="conversation-title">Does switching to B add a pause?</h2>
       <p class="conversation-lead">Listen for the speaker change. Then hear sentence 3 as an instruction (A) or a question (B).</p>
       <div class="conversation-grid">
@@ -707,10 +778,11 @@
           <details class="test-method">
             <summary>How the timing works</summary>
             <p>The interview switches speakers. The coach keeps one voice. We marked quiet periods in earlier playback using 10 ms frames below −45 dBFS. The interview pause runs from about 03:46.6 to 03:47.1.</p>
-            <p>Simulated expression scores queue B at about 3.5 s. Sentence 2 finishes before the coach switches at a planned boundary. This tab uses no camera, microphone or automatic pause detection.</p>
+            <p>Simulated expression scores queue B at about 3.5 s. Sentence 2 finishes before the coach switches at a planned boundary. This comparison uses premarked gaps. Open Live turns to analyze speech.</p>
             <p>The reference is <a href="https://onbeing.org/programs/walter-brueggemann-the-prophetic-imagination/" target="_blank" rel="noopener">Krista Tippett with Walter Brueggemann</a> from The On Being Project. This is a timing example only. If YouTube is unavailable, an original AI-voiced exchange illustrates the same 500 ms pause.</p>
           </details>
         </section>
+      </div>
       </div>
     </section>
   </main>

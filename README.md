@@ -8,9 +8,20 @@
 
 The [MP4](video/the-next-sentence.mp4), [captions](video/english.vtt) and poster are hosted with the demo. The video starts only when you press play or choose a chapter. Switching tabs stops playback and keeps your place in memory. The film uses synthetic narration and the demo’s example recordings.
 
+## Listen for a live turn
+
+Open [Conversation Test](https://mikotokuroko.github.io/voice-coach-demo/#conversation) and choose **Start microphone**. Speak in English, pause midway for three seconds, then continue. Use **3-second hesitation** to run the same detector on an original synthetic question with an extended pause. The app shows the words, quiet time, return of speech and basis for any marked end. **Stop**, Escape, hiding the page or switching modes clears the session.
+
+- **Speech and quiet.** Every 20 ms the app compares filtered audio energy with an adaptive noise floor. It looks for three active frames to label speech and starts showing a pause after 280 ms. A single active frame immediately blocks coach playback.
+- **Possible end.** After 650 ms of quiet the app considers a boundary. Partial words, punctuation, uncertain recognition and unfinished phrases cannot release a coach line. Speech returning cancels a proposed ending.
+- **Supported end.** A narrow English rule checks a finalized Vosk segment for a question, closing words or a plausible complete clause. It waits for at least 380 ms of stable evidence and at least 3.6 s of quiet for questions or explicit closings, or 4.5 s for statements. These conservative settings protect a three-second hesitation and miss quick exchanges. Long hesitations can still be misread. **Mark end** records a listener’s judgment during a pause. If recognition is unavailable, manual marking is the only way to release a line.
+- **Coach.** Set **Simulate cue** before starting. The existing three-second score window sees sustained synthetic negative or neutral readings, independently of speech. At a marked end the current majority selects the lesson’s complete third line in B or A. Press Play to request that line. Another 240 ms of quiet is required, and detected activity cancels or stops playback. Use headphones to reduce feedback. The live test uses no camera. The lesson’s cue queue and its 200 ms gaps between recordings are separate.
+
+**Open audio file** processes up to eight minutes of permitted audio locally. **6-minute podcast** requests 00:00–06:00 of Dave Morriss and MrX’s [Hacker Public Radio 2905](https://hackerpublicradio.org/eps/hpr2905/index.html) from the [Internet Archive source recording](https://archive.org/details/hpr2905) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The publisher describes noise reduction and amplification. No interview media is included in this repository. These recordings are for timing review. Play the sample or select a marker for surrounding speech. Possible handoffs use later words and can never authorize an earlier reply. Energy can confuse background noise with speech. The app cannot identify speakers, infer intent or reliably separate overlaps.
+
 ## Compare pauses
 
-[Conversation Test](https://mikotokuroko.github.io/voice-coach-demo/#conversation) opens the official YouTube player for [The On Being Project’s studio interview, 03:39–03:51](https://www.youtube.com/watch?v=qAMnq4vdDvE&t=219s). A premarked 500 ms break near 03:47 separates a question from the reply. Only this tab loads YouTube’s player API and privacy-enhanced embed. If unavailable, an [original AI-voiced exchange](audio/speaker-change.wav) made with Sound illustrates the same gap at 2.80–3.30 s. The interview stays on YouTube.
+Choose **Podcast & coach comparison** within Conversation Test to open the official YouTube player for [The On Being Project’s studio interview, 03:39–03:51](https://www.youtube.com/watch?v=qAMnq4vdDvE&t=219s). A premarked 500 ms break near 03:47 separates a question from the reply. Only this comparison loads YouTube’s player API and privacy-enhanced embed. If unavailable, an [original AI-voiced exchange](audio/speaker-change.wav) made with Sound illustrates the same gap at 2.80–3.30 s. The interview stays on YouTube.
 
 The two buttons play the lesson’s Neutral and Crossing examples at default settings. The three quiet periods in earlier playback measured 300 / 350 / 390 ms and 300 / 350 / 410 ms respectively, including the 200 ms scheduled between takes. We marked contiguous 10 ms frames below −45 dBFS. Video alignment is approximate. This comparison illustrates timing only. The coach uses simulated scores and known sentence boundaries. It does not analyze the interview or use a camera or microphone here.
 
@@ -166,7 +177,9 @@ Select **Angry** and then **Anger detected** to reveal and hear the reworded res
 
 ## Privacy and limits
 
-Use the camera only with consent. The app requests video only. The worker processes frames locally during the listening window. The app does not identify people, store frames, record video or upload images or scores. Camera mode loads its model and all lesson audio before capture so that scores never select network requests. The host receives ordinary requests for site files. Lighting, head position and cropping can affect predictions.
+Use the camera only with consent. The Demo camera requests video only. The worker processes frames locally during the listening window. The app does not identify people, store frames, record video or upload images or scores. Camera mode loads its model and all lesson audio before capture so that scores never select network requests. The host receives ordinary requests for site files. Lighting, head position and cropping can affect predictions.
+
+Only **Start microphone** requests microphone access. Use it with consent. Live turns uses the bundled [Vosk English US 0.15 model and browser worker](turn-model/LICENSE.txt) on the device, about 45 MB on first use. Audio and recognized words are never submitted to a speech service or stored persistently by the app. Selected recordings remain in tab memory for replay until cleared. The optional podcast contacts Internet Archive only when selected.
 
 ## Assets and local use
 
@@ -176,10 +189,10 @@ The [upstream ONNX file](https://github.com/serengil/deepface_models/releases/do
 
 [OpenCV.js 4.11.0](https://www.npmjs.com/package/@techstark/opencv-js/v/4.11.0-release.1) is included under [Apache 2.0](engine/OPENCV-LICENSE.txt). The [cascade XML](engine/frontalface.xml) contains its original copyright and license.
 
-Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [localhost](http://127.0.0.1:8000/). Camera access needs a modern browser and HTTPS or localhost.
+Run `python3 -m http.server 8000 --bind 127.0.0.1` from this folder and open [localhost](http://127.0.0.1:8000/). Camera and microphone access need a modern browser and HTTPS or localhost. Live turns uses AudioWorklet and WebAssembly.
 
 ## Reproduce the checks
 
-With Node 20 or later, run `node --test tests/*.test.cjs` from the repository root. This checks the thresholds, missing inputs, deadlines, the A/B schedule for all synthetic patterns across the window and speed ranges, every recorded take, audio levels and pitch preservation.
+With Node 20 or later, run `node --test tests/*.test.cjs` from the repository root. This checks the thresholds, missing inputs, deadlines, the A/B schedule for all synthetic patterns across the window and speed ranges, every recorded take, audio levels, pitch preservation and the turn decision rules. The turn unit tests use deterministic audio levels and recognizer messages. Try the hesitation and podcast in the browser to exercise actual recognition.
 
 With the local server running, install Playwright in a test environment (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Run `node tests/browser.cjs` locally or `node tests/browser.cjs --live` against the published site. Use `--webkit` for an installed Playwright WebKit browser. The browser must support Web Audio. With H.264/AAC support, the test also checks video playback, chapter jumps and the caption track. The test compares both previews with the scheduled audio, pauses and seeks within a slowed B sentence, checks the following 200 ms gap, verifies the dashboard against the playback decisions and exercises the manual examples. A canvas streaming the bundled synthetic illustration exercises the real camera worker without a physical camera.
