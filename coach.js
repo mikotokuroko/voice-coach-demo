@@ -33,6 +33,7 @@ function progress(fraction) {
 }
 
 function stop(finished = false) {
+  Conversation.stop();
   Film.pause();
   comparison.stop();
   pitchTrial.stop();
@@ -53,7 +54,7 @@ function stop(finished = false) {
 // Keep the last example on screen when returning to Emotions. Only an
 // explicit press on an example or play button can start its audio.
 function select(key, restore = false) {
-  const panel = ['valence', 'scores', 'dashboard', 'video'].includes(key) ? key : 'emotions';
+  const panel = ['valence', 'scores', 'dashboard', 'video', 'conversation'].includes(key) ? key : 'emotions';
   const demo = byID('valence');
   const methods = byID('scores');
   // The worksheet can inspect a paused synthetic timeline. Other switches
@@ -72,12 +73,13 @@ function select(key, restore = false) {
   emotions.hidden = panel !== 'emotions';
   byID('dashboard').hidden = panel !== 'dashboard';
   Film.show(panel === 'video');
+  Conversation.show(panel === 'conversation');
   for (const tab of tabs) {
     const active = tab.getAttribute('aria-controls') === panel;
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
   }
-  if (panel === 'video' || panel === 'scores') return;
+  if (panel === 'video' || panel === 'scores' || panel === 'conversation') return;
   if (panel === 'dashboard') {
     Feedback.show();
     return;
@@ -138,10 +140,10 @@ function play() {
 
 function route() {
   const name = location.hash.slice(1);
-  const key = ['dashboard', 'scores', 'video'].includes(name) ? name : name === 'emotions' ? 'happy'
+  const key = ['dashboard', 'scores', 'video', 'conversation'].includes(name) ? name : name === 'emotions' ? 'happy'
     : choices.some(button => button.dataset.key === name) ? name : 'valence';
   select(key, true);
-  if (['video', 'scores', 'valence'].includes(key)) window.scrollTo(0, 0);
+  if (['video', 'scores', 'valence', 'conversation'].includes(key)) window.scrollTo(0, 0);
 }
 
 function activate(tab) {

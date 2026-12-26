@@ -6,18 +6,19 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#15171a">
   <meta name="description" content="Compare two full versions of each instruction, see when a cue selects the next sentence, and explore a synthetic driving feedback dashboard.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; worker-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
   <script src="pitch.js?v=7" defer></script>
   <script src="compare.js?v=7" defer></script>
   <script src="valence.js?v=14" defer></script>
   <script src="window-view.js?v=17" defer></script>
   <script src="delivery.js?v=17" defer></script>
   <script src="dashboard.js?v=17" defer></script>
-  <script src="lesson.js?v=18" defer></script>
+  <script src="lesson.js?v=19" defer></script>
   <script src="video.js?v=2" defer></script>
-  <script src="coach.js?v=19" defer></script>
+  <script src="conversation.js?v=1" defer></script>
+  <script src="coach.js?v=20" defer></script>
   <script src="camera.js?v=15" defer></script>
   <script src="scores.js?v=2" defer></script>
   <title>Voice coach · Instruction demo</title>
@@ -35,6 +36,7 @@
         <button type="button" id="emotions-tab" role="tab" aria-controls="emotions" aria-selected="false" tabindex="-1">Emotions</button>
         <button type="button" id="dashboard-tab" role="tab" aria-controls="dashboard" aria-selected="false" tabindex="-1">Dashboard</button>
         <button type="button" id="video-tab" role="tab" aria-controls="video" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path fill="currentColor" stroke="none" d="M8 5.5 15 10l-7 4.5Z"/></svg>Video</button>
+        <button type="button" id="conversation-tab" role="tab" aria-controls="conversation" aria-selected="false" tabindex="-1">Conversation Test</button>
       </div>
     </header>
     <noscript>Enable JavaScript to play the examples.</noscript>
@@ -627,6 +629,87 @@
             <li><button type="button" data-seconds="276"><span>4:36</span>Hear A and B</button></li>
             <li><button type="button" data-seconds="319"><span>5:19</span>Voice controls and feedback</button></li>
           </ol>
+        </section>
+      </div>
+    </section>
+
+    <section id="conversation" role="tabpanel" aria-labelledby="conversation-tab" hidden>
+      <h2 id="conversation-title">Does switching to B add a pause?</h2>
+      <p class="conversation-lead">Listen for the speaker change. Then hear sentence 3 as an instruction (A) or a question (B).</p>
+      <div class="conversation-grid">
+        <section class="interview" aria-labelledby="interview-title">
+          <div class="conversation-heading">
+            <h3 id="interview-title">Two speakers</h3>
+            <a id="interview-source" href="https://www.youtube.com/watch?v=qAMnq4vdDvE&amp;t=219s" target="_blank" rel="noopener">On Being · 03:39–03:51 <span aria-hidden="true">↗</span></a>
+          </div>
+          <div id="interview-stage">
+            <div id="interview-fallback">
+              <p id="interview-message" role="status">Loading the YouTube player…</p>
+              <div id="stand-in" hidden>
+                <p>When you look at the replay, what do you see in the mirror?</p>
+                <p>I see the blue van, just behind the car.</p>
+              </div>
+              <a href="https://www.youtube.com/watch?v=qAMnq4vdDvE&amp;t=219s" target="_blank" rel="noopener">YouTube at 03:39 <span aria-hidden="true">↗</span></a>
+              <button type="button" id="interview-retry" hidden>Retry video</button>
+            </div>
+          </div>
+          <div class="interview-controls">
+            <button type="button" id="clip-toggle" disabled><i aria-hidden="true"></i><span>Play clip</span></button>
+            <button type="button" id="clip-replay" disabled title="Replay the speaker change from 03:45">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg>Replay pause
+            </button>
+            <span id="clip-time" role="timer" aria-label="Elapsed clip time">0.0 / 12 s</span>
+          </div>
+          <div id="speaker-strip" role="group" aria-label="The question ends near 03:46.6. The reply begins near 03:47.1.">
+            <div class="speaker-labels">
+              <span data-phase="question">Tippett</span>
+              <strong data-phase="gap">500 ms</strong>
+              <span data-phase="answer">Brueggemann</span>
+            </div>
+            <div class="turn-track" aria-hidden="true">
+              <span data-phase="question"></span><span data-phase="gap"></span><span data-phase="answer"></span>
+              <b id="clip-head" hidden></b>
+            </div>
+          </div>
+          <p id="clip-phase" role="status">Premarked speaker change near 03:47</p>
+        </section>
+        <section class="coach-test" aria-labelledby="coach-test-title">
+          <div class="conversation-heading">
+            <h3 id="coach-test-title">One coach</h3>
+            <span>Measured sentence gaps</span>
+          </div>
+          <table class="coach-gaps">
+            <caption class="sr-only">Play each four-sentence example and compare its three measured pauses in milliseconds.</caption>
+            <thead><tr><th scope="col">Play</th><th scope="col">1 → 2</th><th scope="col" class="key-gap">2 → 3</th><th scope="col">3 → 4</th></tr></thead>
+            <tbody>
+              <tr data-example="neutral">
+                <th scope="row"><button type="button" aria-label="Play A only"><i aria-hidden="true"></i><span>A only</span></button></th>
+                <td>300<span> ms</span></td><td class="key-gap">350<span> ms</span></td><td>390<span> ms</span></td>
+              </tr>
+              <tr data-example="crossing">
+                <th scope="row"><button type="button" aria-label="Play A to B to A"><i aria-hidden="true"></i><span>A → B → A</span></button></th>
+                <td>300<span> ms</span></td><td class="key-gap">350<span> ms</span></td><td>410<span> ms</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="coach-now">
+            <div class="coach-step">
+              <strong id="test-status" role="status">What changes at sentence 3?</strong>
+              <span id="test-time" role="timer"></span>
+            </div>
+            <div id="test-sequence" role="group" aria-label="Instruction versions by sentence">
+              <span>A</span><span>A</span><span>A / B</span><span>A</span>
+            </div>
+            <p id="test-words">Both runs had 350 ms of quiet before sentence 3.</p>
+            <p id="test-cue">Simulated expression scores cue B at a sentence break. Silence alone never triggers it.</p>
+          </div>
+          <p class="test-note">The coach schedules <strong>200 ms</strong> between recordings. The measured gaps include quiet at both ends of each take.</p>
+          <details class="test-method">
+            <summary>How the timing works</summary>
+            <p>The interview switches speakers. The coach keeps one voice. We marked quiet periods in earlier playback using 10 ms frames below −45 dBFS. The interview pause runs from about 03:46.6 to 03:47.1.</p>
+            <p>Simulated expression scores queue B at about 3.5 s. Sentence 2 finishes before the coach switches at a planned boundary. This tab uses no camera, microphone or automatic pause detection.</p>
+            <p>The reference is <a href="https://onbeing.org/programs/walter-brueggemann-the-prophetic-imagination/" target="_blank" rel="noopener">Krista Tippett with Walter Brueggemann</a> from The On Being Project. This is a timing example only. If YouTube is unavailable, an original AI-voiced exchange illustrates the same 500 ms pause.</p>
+          </details>
         </section>
       </div>
     </section>

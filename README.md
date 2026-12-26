@@ -1,12 +1,18 @@
 # Voice coach
 
-[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Formulas](https://mikotokuroko.github.io/voice-coach-demo/#scores) · [Watch the video](https://mikotokuroko.github.io/voice-coach-demo/#video) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
+[Play the lesson](https://mikotokuroko.github.io/voice-coach-demo/) · [Formulas](https://mikotokuroko.github.io/voice-coach-demo/#scores) · [Watch the video](https://mikotokuroko.github.io/voice-coach-demo/#video) · [Conversation Test](https://mikotokuroko.github.io/voice-coach-demo/#conversation) · [Driving feedback](https://mikotokuroko.github.io/voice-coach-demo/#dashboard) · [Emotions](https://mikotokuroko.github.io/voice-coach-demo/#emotions) · [Confusion simulation](https://mikotokuroko.github.io/voice-coach-demo/#confusion) · [Angry comparison](https://mikotokuroko.github.io/voice-coach-demo/#angry)
 
 ## Watch the walkthrough
 
 [How the coach chooses B](https://mikotokuroko.github.io/voice-coach-demo/#video) follows the equations through one synthetic replay. The **6:00** ManimGL film has English captions and ten chapters. Jump to **2:57** to see the window cross 50% or **4:36** to hear both versions.
 
 The [MP4](video/the-next-sentence.mp4), [captions](video/english.vtt) and poster are hosted with the demo. The video starts only when you press play or choose a chapter. Switching tabs stops playback and keeps your place in memory. The film uses synthetic narration and the demo’s example recordings.
+
+## Compare pauses
+
+[Conversation Test](https://mikotokuroko.github.io/voice-coach-demo/#conversation) opens the official YouTube player for [The On Being Project’s studio interview, 03:39–03:51](https://www.youtube.com/watch?v=qAMnq4vdDvE&t=219s). A premarked 500 ms break near 03:47 separates a question from the reply. Only this tab loads YouTube’s player API and privacy-enhanced embed. If unavailable, an [original AI-voiced exchange](audio/speaker-change.wav) made with Sound illustrates the same gap at 2.80–3.30 s. The interview stays on YouTube.
+
+The two buttons play the lesson’s Neutral and Crossing examples at default settings. The three quiet periods in earlier playback measured 300 / 350 / 390 ms and 300 / 350 / 410 ms respectively, including the 200 ms scheduled between takes. We marked contiguous 10 ms frames below −45 dBFS. Video alignment is approximate. This comparison illustrates timing only. The coach uses simulated scores and known sentence boundaries. It does not analyze the interview or use a camera or microphone here.
 
 ## Hear the decision
 

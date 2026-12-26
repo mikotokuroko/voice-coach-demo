@@ -275,6 +275,10 @@ const lesson = (() => {
 
   function display(job, state, message, captured, positionMs = position(job)) {
     if (job.failure) return;
+    if (job.example) {
+      job.pending = state.pending;
+      return;
+    }
     if (camera) {
       // While this lesson is on screen, keep only its displayed intervals
       // and cue decisions for review. Discard the score and all frame data.
@@ -324,13 +328,18 @@ const lesson = (() => {
     job.original = null;
   }
 
-  function stop(complete = false) {
+  function stop(complete = false, failed = false) {
     const job = active;
     if (!job) return;
     active = null;
     silence(job);
     job.trial?.cancel();
     loading?.abort();
+    if (job.example) {
+      job.example.report(failed ? 'error' : complete ? 'done' : 'stopped',
+        complete ? timing.duration : 0, job);
+      return;
+    }
     for (const line of lines) line.classList.remove('spoken');
     panel.dataset.speaking = '';
     if (job.failure) {
@@ -454,6 +463,7 @@ const lesson = (() => {
 
   function setHorizon(ms) {
     horizon = ms;
+    if (active?.example) return;
     slider.max = horizon;
     WindowView.resize(horizon);
   }
@@ -492,7 +502,7 @@ const lesson = (() => {
       if (job.next > 4) setHorizon(timing.duration);
       const state = job.trial.read(now(job));
       if (state.value !== null || job.pending) display(job, state, state.value === null ? 'Signal lost' : '');
-      comparison(job.delivered, state.pending);
+      if (!job.example) comparison(job.delivered, state.pending);
     }
     if (job.next <= 4) {
       const delay = Math.max(1, timing.locks[job.next - 2] - position(job));
@@ -532,11 +542,12 @@ const lesson = (() => {
       countBlocks: panel.classList.contains('shortcuts') });
   }
 
-  function newJob(sample = null) {
+  function newJob(sample = null, example = null) {
+    const pattern = example ? example.pattern : patterns.value;
     return {
-      sample, voice, pattern: patterns.value, period: Valence.examplePeriod(patterns.value),
-      trial: Valence.createTrial(timing.locks, { ...cfg, windowMs }),
-      review: !camera && !sample ? [] : null,
+      sample, example, voice: example ? Delivery.original : voice, pattern, period: Valence.examplePeriod(pattern),
+      trial: Valence.createTrial(timing.locks, example ? cfg : { ...cfg, windowMs }),
+      review: !camera && !sample && !example ? [] : null,
       nodes: [], next: 2, delivered: [], part: -1, from: 0, history: [], limit: 0
     };
   }
@@ -626,17 +637,17 @@ const lesson = (() => {
     if (active !== job || job.paused) return;
     const elapsed = position(job);
     const part = timing.starts.findLastIndex(start => elapsed >= start);
-    if (part !== job.part) {
+    if (!job.example && part !== job.part) {
       job.part = part;
       panel.dataset.phase = part === 3 ? 'target' : 'listening';
       highlight(part);
     }
-    if (elapsed >= timing.ends[part] && panel.dataset.speaking) {
+    if (!job.example && elapsed >= timing.ends[part] && panel.dataset.speaking) {
       panel.dataset.speaking = '';
       for (const line of lines) line.classList.remove('spoken');
     }
     if (!job.failure && ctx.currentTime >= job.start + job.from / 1000) {
-      WindowView.frame(elapsed, part + 1);
+      if (!job.example) WindowView.frame(elapsed, part + 1);
       if (camera && job.replaying && (elapsed < job.limit || job.limit === timing.duration)) {
         job.reviewIndex = showEvents(job, job.history, elapsed, job.reviewIndex);
       } else {
@@ -658,20 +669,25 @@ const lesson = (() => {
           display(job, state, state.value === null ? 'Signal lost · reset' : '');
         }
       }
-      setTime(elapsed);
+      if (job.example) job.example.report('playing', elapsed, job, part);
+      else setTime(elapsed);
     }
     if (active === job) job.frame = requestAnimationFrame(() => update(job));
   }
 
-  async function start(sample = null, resume = false) {
-    if (panel.hidden || (sample && camera) || (active && !resume)) return;
-    if (!resume) reset();
+  async function start(sample = null, resume = false, example = null) {
+    if ((!example && panel.hidden) || (sample && camera) || (active && !resume)) return;
+    if (!resume && example) timing = Delivery.plan();
+    else if (!resume) reset();
     const focus = document.activeElement;
-    const job = active = resume ? active : newJob(sample);
+    const job = active = resume ? active : newJob(sample, example);
     job.paused = false;
-    panel.dataset.phase = 'loading';
-    controls(sample || 'loading');
-    status.textContent = 'Loading audio…';
+    if (example) example.report('loading', job.from, job);
+    else {
+      panel.dataset.phase = 'loading';
+      controls(sample || 'loading');
+      status.textContent = 'Loading audio…';
+    }
     try {
       await prepare();
       if (active !== job) return;
@@ -693,6 +709,11 @@ const lesson = (() => {
       }
       job.original = timing.starts.map((ms, i) => schedule(job, i,
         job.delivered.includes(i + 1), job.start + ms / 1000));
+      if (example) {
+        commitDue(job);
+        update(job);
+        return;
+      }
       if (!resume) diagram();
       controls('lesson');
       if (document.activeElement === document.body && (focus === play || focus === slider)) {
@@ -707,9 +728,28 @@ const lesson = (() => {
       update(job);
     } catch {
       if (active !== job) return;
+      if (example) return stop(false, true);
       stop();
       status.textContent = 'Audio unavailable. Press play to try again.';
     }
+  }
+
+  // Conversation Test runs the same cue gate and audio scheduler at defaults.
+  // Its own transport never changes the Demo settings or the last dashboard run.
+  function listenExample(pattern, report) {
+    if (camera || !panel.hidden || !['neutral', 'crossing'].includes(pattern)) return;
+    const job = active;
+    if (job?.example?.pattern === pattern) {
+      if (job.paused) return start(null, true, job.example);
+      if (job.start == null || loading) return stop();
+      job.from = position(job);
+      job.paused = true;
+      silence(job);
+      report('paused', job.from, job);
+      return;
+    }
+    stop();
+    return start(null, false, { pattern, report });
   }
 
   function disconnected(reason) {
@@ -807,5 +847,5 @@ const lesson = (() => {
     else if (active && !active.paused) inspect(position(active));
   }
 
-  return { show, hide, stop, pauseForScores, prepare, setup, connect, disconnected };
+  return { show, hide, stop, listenExample, pauseForScores, prepare, setup, connect, disconnected };
 })();
