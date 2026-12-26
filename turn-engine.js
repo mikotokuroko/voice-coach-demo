@@ -69,16 +69,19 @@ const TurnEngine = (() => {
     const detector = session.detector = Turns.create();
     const step = block * 5, words = [];
     const total = Math.floor(pcm.length / block) * block;
-    let i = 0, ahead = 0, answered = 0;
+    let i = 0;
     return new Promise((resolve,reject) => {
       session.speechFailed = () => reject(Error('Recognition stopped. Try again.'));
+      const read = () => {
+        const from = i;
+        i = Math.min(i + step, total);
+        for (let j = from; j < i; j += block) detector.frame(pcm.subarray(j, j + block));
+        if (session.worker) submit(session, pcm.subarray(from, i));
+      };
       const next = result => {
         if (session.closed) return;
         if (result?.result) words.push(...result.result);
-        for (let j = i; j < Math.min(i + step, total); j += block)
-          detector.frame(pcm.subarray(j, j + block));
-        i = Math.min(i + step, total);
-        if (result) detector.recognize(result, i / rate * 1000);
+        if (result) detector.recognize(result, i * 1000 / rate);
         if (i % (rate * 2) === 0 || i === total) progress(detector.snapshot(), total / rate);
         if (i < total) return;
         const finish = final => {
@@ -95,23 +98,18 @@ const TurnEngine = (() => {
       if (!session.worker) {
         const chunk = () => {
           if (session.closed) return;
-          for (let j = 0; j < 60 && i < total; j++) next(null);
+          for (let j = 0; j < 60 && i < total; j++) { read(); next(null); }
           if (i < total) session.timer = setTimeout(chunk, 0);
         };
         return chunk();
       }
-      const write = () => {
-        while (ahead < total && ahead / step - answered < 5) {
-          submit(session, pcm.subarray(ahead, Math.min(ahead + step, total)));
-          ahead += step;
-        }
-      };
+      // One chunk in flight. The recognizer never sees later samples
+      // until this chunk's acoustic and language decisions are complete.
       session.onWords = result => {
-        answered++;
         next(result);
-        write();
+        if (!session.closed && i < total) read();
       };
-      write();
+      read();
     });
   }
 

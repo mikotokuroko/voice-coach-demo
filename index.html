@@ -17,9 +17,9 @@
   <script src="dashboard.js?v=17" defer></script>
   <script src="lesson.js?v=19" defer></script>
   <script src="video.js?v=2" defer></script>
-  <script src="turns.js?v=1" defer></script>
-  <script src="turn-engine.js?v=1" defer></script>
-  <script src="turn-test.js?v=1" defer></script>
+  <script src="turns.js?v=2" defer></script>
+  <script src="turn-engine.js?v=2" defer></script>
+  <script src="turn-test.js?v=2" defer></script>
   <script src="conversation.js?v=2" defer></script>
   <script src="coach.js?v=20" defer></script>
   <script src="camera.js?v=15" defer></script>
@@ -673,7 +673,7 @@
                   <button type="button" id="turn-review-stop" hidden>Stop replay</button>
                 </div>
               </div>
-              <p class="turn-fine" id="turn-review-note">Select a time to hear a few seconds around it. Possible handoffs use later words and can be wrong.</p>
+              <p class="turn-fine" id="turn-review-note">Select a time to hear a few seconds around it. Review flags use later words and can be wrong.</p>
               <div id="turn-events"></div>
             </div>
           </div>
@@ -695,10 +695,10 @@
             </section>
             <details class="test-method" id="turn-about">
               <summary>How does it decide?</summary>
-              <p>Audio level estimates speech. After 0.65 s of quiet the app looks for a complete phrase in the local English transcript. The app waits at least 3.6 s for questions or explicit closings and 4.5 s for statements. This adds delay to protect thinking time.</p>
-              <p>Unclear words leave the turn open. Mark end is a human decision. Speech returning cancels a pending line. Only Play next line starts the coach. Use headphones so the mic won’t hear the coach.</p>
+              <p>A pause can become a candidate after 0.28 s. Stable question or closing words plus a pitch change can mark an end after 0.4–0.6 s. Without that pitch cue, strong wording needs local confirmation and at least 1.1 s. Weaker endings take 3.6–4.5 s.</p>
+              <p>Unfinished phrases stay open. Early decisions can be wrong. New speech or revised words can cancel a line. Mark end is a human decision. Only Play starts the coach. Use headphones so the mic won’t hear the coach.</p>
               <p>The simulated cue uses the Demo’s three-second score window, independently of the mic. No camera runs here. The comparison view retains the original premarked On Being example and 200 ms recording gaps.</p>
-              <p>The audio test can miss soft speech and quick replies. It can’t identify speakers or tell whether someone is thinking. A possible handoff uses later words for review only. File analysis covers up to eight minutes. Use audio you have permission to process.</p>
+              <p>The audio test can miss soft speech and quick replies. It can’t identify speakers or tell whether someone is thinking. Review flags use later words to suggest possible handoffs. File analysis covers up to eight minutes. Use audio you have permission to process.</p>
               <p>Podcast audio streams from <a href="https://archive.org/details/hpr2905" target="_blank" rel="noopener">Internet Archive ↗</a> only on request. The source recording was noise-reduced and amplified. Local speech recognition uses <a href="turn-model/LICENSE.txt" target="_blank" rel="noopener">Vosk</a>.</p>
             </details>
           </div>

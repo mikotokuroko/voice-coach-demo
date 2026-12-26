@@ -138,7 +138,7 @@ const TurnTest = (() => {
     play.disabled = !now.ready || !choice || !!s.taken || !!s.pending || !!s.output || !s.takes;
     label(play, s.output ? 'Playing ' + choice : s.pending ? 'Waiting…' : choice ? 'Play ' + choice : 'Play next line');
     label(get('gate'), !s.takes ? 'Coach audio unavailable. Detection is still running.' :
-      s.canceledUntil > now.at ? 'Speech returned · coach canceled' : s.output ? 'Playing one complete line · ' + choice :
+      s.canceledUntil > now.at ? s.cancelReason + ' · coach canceled' : s.output ? 'Playing one complete line · ' + choice :
       s.taken ? 'Line played. Waiting for new speech.' :
       s.pending ? 'Checking that the speaker is still quiet…' :
       choice ? 'Next line ' + choice + ' · ' + (choice === 'B' ? 'simulated score crossed' : 'no qualifying cue') :
@@ -158,8 +158,9 @@ const TurnTest = (() => {
       s.levels.push(db);
       if (s.levels.length > 250) s.levels.shift();
     }
-    if (hot && (s.pending || s.output)) {
+    if ((s.pending || s.output) && (hot || !d.snapshot().ready)) {
       haltOutput(s);
+      s.cancelReason = hot ? 'Speech returned' : 'End withdrawn';
       s.canceledUntil = at + 1000;
       s.taken = true;
     }
@@ -212,7 +213,15 @@ const TurnTest = (() => {
       chunk:new Float32Array(1600), filled:0, sent:0, seen:0, levels:[], lastFrame:performance.now() });
     s.onWords = result => {
       s.seen += 100;
-      if (active === s && s.sent - s.seen < 1000) s.detector.recognize(result, s.seen);
+      if (active === s && s.sent - s.seen < 1000) {
+        s.detector.recognize(result, s.seen);
+        if (s.version && !s.detector.snapshot().ready) {
+          haltOutput(s);
+          s.version = null;
+          s.cancelReason = 'End withdrawn';
+          s.canceledUntil = s.detector.snapshot().at + 1000;
+        }
+      }
     };
     s.speechFailed = () => {
       if (active !== s) return;
@@ -312,7 +321,7 @@ const TurnTest = (() => {
       label(get('clock'),time(position));
       const quiet = s.summary.events.find(e=>position >= e.at && position < e.until);
       const handoff = s.summary.events.some(e=>e.review && position >= e.at && position < e.at + 650);
-      const details = handoff ? 'Possible handoff · based on later words' : quiet ?
+      const details = handoff ? 'Review only · based on later words' : quiet ?
         'Quiet for ' + duration(quiet.until - quiet.at) : 'Playing the selected recording';
       const state = quiet || handoff ? 'candidate' : 'speaking';
       if (s.lastDetail !== details) {
@@ -332,7 +341,7 @@ const TurnTest = (() => {
     const n = r.events.filter(e=>e.review).length;
     display('done','Analysis complete', r.pauses + (r.pauses===1?' pause':' pauses') + ' · ' +
       r.confirmed + (r.confirmed===1?' supported end':' supported ends') + ' · ' + n +
-      (n===1?' possible handoff':' possible handoffs'));
+      (n===1?' review flag':' review flags'));
   }
 
   function results(s, summary) {
@@ -343,25 +352,31 @@ const TurnTest = (() => {
     s.worker?.terminate();
     s.worker = s.onWords = s.detector = null;
     const longest = Math.max(0, ...summary.events.filter(e=>e.until).map(e=>e.until-e.at));
+    const canceled = summary.events.filter(e=>e.proposed && e.type !== 'end').length;
     label(get('words'), longest ? 'Longest closed pause ' + duration(longest) +
-      '. Fast replies can arrive before the coach is allowed to speak.' : 'No complete pause to review.');
+      '. ' + canceled + (canceled === 1 ? ' candidate cleared.' : ' candidates cleared.') +
+      ' Fast replies can arrive before a decision.' : 'No complete pause to review.');
     label(get('axis'), 'Whole sample');
-    label(get('quiet'), 'Green · possible handoff or end');
+    label(get('quiet'), 'Green · review flag or end');
     label(get('total'), summary.resumed + ' resumed');
     label(get('mode-label'), s.hasWords ? 'On-device English' : 'Levels only');
     label(stopButton, 'Clear');
     label(get('gate'), 'Review only. Start the mic to try a coach line.');
     get('results').hidden = false;
     label(get('review-note'), summary.events.some(e=>e.until) ?
-      'Select a time to hear the surrounding speech. Possible handoffs use later words and can be wrong.' :
+      'Select a time to listen. Candidates are provisional. Review flags use later words and can be wrong.' :
       'No closed pauses found. Play the sample to check.');
     const list = get('events');
     const ordered = summary.events.filter(e=>e.until).sort((a,b) =>
-      Number(!!b.review)-Number(!!a.review) || (b.until-b.at)-(a.until-a.at));
+      Number(!!b.review)-Number(!!a.review) || Number(!!b.proposed)-Number(!!a.proposed) ||
+      (b.until-b.at)-(a.until-a.at));
     for (const event of ordered) {
       const button = document.createElement('button');
       button.type = 'button';
-      const title = event.review ? 'Possible handoff' : event.type === 'end' ? 'End marked' : 'Speech resumed';
+      const decision = event.type === 'end' ? 'End after ' + duration(event.decided-event.at) :
+        event.proposed ? 'Candidate at +' + duration(event.proposed-event.at) + ' cleared' :
+        event.review ? 'No live end' : 'Speech resumed';
+      const title = decision + (event.review ? ' · review flag' : '');
       const timing = event.type === 'words' ? 'word timing' : duration(event.until - event.at);
       button.textContent = '▶  ' + time(event.at) + '  ·  ' + timing + '  ·  ' + title;
       button.onclick = () => review(s,event);

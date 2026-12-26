@@ -71,3 +71,61 @@ test('manual marking needs a pause and is explicitly attributed to the listener'
   assert.equal(d.snapshot().basis,'Marked by listener');
   assert.equal(d.manual(),false);
 });
+
+test('matching incremental words support a faster question while a fragment stays open', () => {
+  for (const text of [question, 'when you look at the replay']) {
+    const d = Turns.create();
+    feed(d,1000,active);
+    for (let through = 1100; through <= 1700; through += 100) {
+      feed(d,100);
+      d.recognize({partial:text},through);
+    }
+    // Without a pitch change the same partial words stay provisional.
+    assert.equal(d.snapshot().ready,false);
+    feed(d,100);
+    d.recognize(final(text),1800);
+    const now = feed(d,300);
+    if (text === question) {
+      assert.equal(now.current.proposed,1280);
+      assert.equal(now.confirmedAt,2100);
+      assert.equal(feed(d,20,active).ready,false);
+    } else {
+      assert.equal(feed(d,1900).ready,false);
+      assert.equal(feed(d,60,active).state,'resumed');
+    }
+  }
+});
+
+test('revisions and late results cannot convert an abandoned candidate into a reply', () => {
+  const d = Turns.create();
+  feed(d,1000,active);
+  for (let through = 1100; through <= 1400; through += 100) {
+    feed(d,100);
+    d.recognize({partial:question},through);
+  }
+  assert.equal(d.snapshot().state,'candidate');
+  feed(d,100);
+  d.recognize({partial:question + ' and'},1500);
+  d.recognize(final(question),1400);
+  d.recognize(final(question),1700);
+  assert.equal(feed(d,3600).ready,false);
+});
+
+test('a conflicting recognition update withdraws a pitch-supported early ending', () => {
+  const d = Turns.create();
+  let phase = 0;
+  for (let i = 0; i < 50; i++) {
+    const hz = i < 43 ? 150 : 190;
+    d.frame(silence.map(() => .1 * Math.sin(phase += 2 * Math.PI * hz / Turns.rate)));
+  }
+  for (let t = 1100; t <= 1700; t += 100) {
+    feed(d,100);
+    d.recognize({partial:question},t);
+  }
+  assert.equal(d.snapshot().ready,true);
+  feed(d,100);
+  d.recognize({partial:question+' and'},1800);
+  assert.equal(d.snapshot().ready,false);
+  assert.equal(d.snapshot().confirmed,0);
+  assert.equal(feed(d,3500).ready,false);
+});

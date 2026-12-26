@@ -59,9 +59,69 @@ const Turns = (() => {
       /^(yes|yeah|no|right|exactly|okay|sure|absolutely)$/.test(next));
   }
 
+  // Only retain two 20 ms frames and recent pitch estimates in memory.
+  // Estimate a period by normalized autocorrelation of low-passed 8 kHz input.
+  // A pitch movement can support a verbal cue, never mark an end on its own.
+  function pitchTracker() {
+    const x = new Float32Array(320), points = [], scores = new Float32Array(112);
+    function observe(samples, hot, at) {
+      x.copyWithin(0,160);
+      for (let i = 0; i < 160; i++) x[i+160] = (samples[i*2] + samples[i*2+1]) * .5;
+      while (points.length && at - points[0].at > 540) points.shift();
+      if (!hot) return;
+      let mean = 0;
+      for (const value of x) mean += value;
+      mean /= x.length;
+      let peak = 0;
+      for (let lag = 19; lag < scores.length; lag++) {
+        let ab = 0, aa = 0, bb = 0;
+        for (let j = lag; j < x.length; j++) {
+          const a = x[j] - mean, b = x[j-lag] - mean;
+          ab += a*b; aa += a*a; bb += b*b;
+        }
+        scores[lag] = ab / Math.sqrt(aa*bb + 1e-16);
+        peak = Math.max(peak,scores[lag]);
+      }
+      for (let k = 20; k < scores.length - 1; k++) {
+        if (scores[k] < .66 || scores[k] < .9 * peak ||
+            scores[k-1] >= scores[k] || scores[k+1] > scores[k]) continue;
+        points.push({ at, hz:8000/k });
+        break;
+      }
+    }
+    function change(at) {
+      if (points.length < 8 || at - points.at(-1).at > 240) return '';
+      // Ignore an isolated pitch estimate after a gap in voicing.
+      const recent = points.at(-1).at - points.at(-2).at > 80 ? points.slice(0,-1) : points;
+      if (at - recent.at(-1).at > 240) return '';
+      const tail = recent.slice(-4);
+      const earlier = recent.filter(p => p.at <= tail[0].at - 80).slice(-6);
+      if (earlier.length < 4 || tail.at(-1).at - tail[0].at > 180) return '';
+      const median = a => a.map(p=>p.hz).sort((a,b)=>a-b)[Math.floor(a.length/2)];
+      const shift = 12 * Math.log2(median(tail) / median(earlier));
+      if (Math.abs(shift) < 2 || Math.abs(shift) > 8) return '';
+      return shift > 0 ? 'rising pitch' : 'falling pitch';
+    }
+    return { observe, change };
+  }
+
+  const tagQuestion = /\b(isn't|didn't|wasn't|don't|wouldn't|aren't|doesn't|won't|can't|hasn't|haven't|couldn't|shouldn't) (it|you|they|we|he|she)$/;
+  function strongEnding(text) {
+    const w = wordsOf(text);
+    if (w.length >= 4 && tagQuestion.test(w.slice(-3).join(' '))) return 'Question tag';
+    const cue = completion(text);
+    if (!cue || cue.basis === 'Possible complete clause') return '';
+    if (cue.basis.startsWith('Explicit')) return 'Closing words';
+    // Avoid speeding up unfinished questions, e.g. “what do you think about”.
+    if (w.length < 5 || verb.test(w.at(-1)) || /^(more|some|any|another|very|few|much|many|else|maybe|well|wait|second|moment)$/.test(w.at(-1))) return '';
+    return 'Question';
+  }
+
   function create() {
     let at = 0, last = 0, voice = false, onset = 0, hold = 0, floor = -60;
-    const levels = [];
+    const levels = [], pitch = pitchTracker();
+    let contour = '', stable = '', since = 0, latest = 0, renewed = 0;
+    let fast = '', finalWords = false;
     let state = 'waiting', basis = '', words = '', evidence, resumeUntil = 0;
     let current = null, previous = 0, high = 0;
     let confirmed = 0, resumed = 0, pauses = 0, confirmedAt = 0;
@@ -71,29 +131,55 @@ const Turns = (() => {
       events.push(ev);
       if (events.length > 600) events.shift();
     };
-    const invalidate = () => { evidence = null; confirmedAt = 0; };
-    function confirm(reason) {
-      if (!current || voice || at - last < candidateMs || onset || state === 'end') return false;
+    const invalidate = () => { evidence = null; confirmedAt = 0; fast = ''; finalWords = false; };
+    function confirm(reason, minQuiet = candidateMs) {
+      if (!current || voice || at - last < minQuiet || onset || state === 'end') return false;
       confirmedAt = at;
       confirmed++;
       Object.assign(current, { type: 'end', basis: reason, decided: at });
       transition('end', reason);
       return true;
     }
+    function withdraw(reason) {
+      Object.assign(current, { retracted:at, type:'pause', early:false, basis:reason });
+      confirmed--;
+      transition('uncertain',reason);
+      invalidate();
+    }
     function assess() {
-      if (!current || state === 'end' || onset) return;
+      if (!current || state === 'end' || onset || current.retracted) return;
       const quiet = at - last;
-      if (quiet < candidateMs) return;
-      if (!evidence) {
-        transition(words ? 'uncertain' : 'candidate', words ? 'Words inconclusive · keep listening' : 'Quiet alone is insufficient');
+      // A question/closing needs recent, unchanged words from multiple
+      // audio chunks. Duplicated or late reports never advance the clock.
+      const consistent = renewed >= 2 && latest - since >= 200 && latest - last >= 200;
+      if (fast && consistent && (finalWords || at - latest <= 120)) {
+        const minimum = fast === 'Question' ? 600 : 400;
+        if (contour && quiet >= minimum && latest - since >= 300) {
+          if (confirm(fast + ' · stable words and ' + contour, minimum)) current.early = !finalWords;
+          return;
+        }
+        if (finalWords && quiet >= 1100 && at - evidence.received >= 160)
+          return confirm(fast + ' · stable words confirmed locally');
+      }
+      if (fast && !finalWords && at - latest > 200) fast = '';
+      if (fast || evidence) {
+        if (current.proposed == null) current.proposed = at;
+        transition('candidate', (fast || evidence.basis) + ' · waiting for more speech');
+      }
+      if (quiet < candidateMs) {
+        if (!fast && !evidence) transition('pause','The speaker may be thinking');
         return;
       }
-      if (quiet >= evidence.wait && at - evidence.received >= 380) confirm(evidence.basis);
-      else transition('candidate', evidence.basis + ' · waiting for more speech');
+      if (!evidence && !fast) {
+        transition('uncertain', words ? 'Words inconclusive · keep listening' : 'Quiet alone is insufficient');
+        return;
+      }
+      if (evidence && quiet >= evidence.wait && at - evidence.received >= 380) confirm(evidence.basis);
     }
 
     function speech() {
       if (current) {
+        stable = ''; renewed = 0;
         current.until = at - onset * frameMs;
         if (current.type !== 'end') {
           current.type = 'resumed';
@@ -130,10 +216,12 @@ const Turns = (() => {
       const threshold = Math.max(-49, Math.min(-30, floor + 8));
       const hot = db >= threshold - (voice ? 2 : 0);
       at += frameMs;
+      pitch.observe(samples, hot, at);
       onset = hot ? Math.min(onset + 1, 3) : 0;
       if (hot && (voice || onset === 3)) {
         hold = 2;
         voice = true;
+        contour = pitch.change(at);
         speech();
       } else if (voice && --hold <= 0) voice = false;
       if (last && !voice && !hot && at - last >= pauseMs) {
@@ -149,34 +237,68 @@ const Turns = (() => {
     }
 
     function recognize(result, through) {
-      if (!result || through > at || !last) return;
+      if (!result || through > at || !last || through <= latest) return;
       const final = Array.isArray(result.result) && !!result.text;
       const phrase = final ? result.text : result.partial;
-      if (!phrase) return;
+      if (through < last - 600) return;
+      // A revised partial or conflicting final invalidates the opportunity
+      // to speak, even after an early mark. Keep the decision in the history.
+      if (current?.early && state === 'end') {
+        const tail = result.result?.at(-1);
+        if (phrase !== stable || (final && (!tail || tail.conf < .75 ||
+            result.result.some(t=>t.conf < .50) || tail.end * 1000 < last - 260))) {
+          withdraw('Words changed · keep listening');
+          stable = words = phrase || '';
+          renewed = 0;
+          latest = since = through;
+          return;
+        }
+        if (final) current.early = false;
+      }
+      if (!phrase) {
+        if (!finalWords && state !== 'end') {
+          fast = stable = '';
+          renewed = 0;
+          assess();
+        }
+        return;
+      }
+      let reliable = true;
       if (final) {
         const tokens = result.result;
         // Reject a delayed result for an earlier fragment after speech resumed.
         const endsAt = tokens.at(-1)?.end * 1000;
         const confidence = tokens.reduce((total, t) => total + (t.conf || 0), 0) / tokens.length;
         if (!Number.isFinite(endsAt) || endsAt < last - 420 || through < last) return;
-        words = phrase;
-        const clue = completion(words, confidence);
+        reliable = confidence >= .82 && tokens.at(-1).conf >= .75 && endsAt >= last - 260;
+        const clue = completion(phrase, confidence);
         evidence = clue && tokens.at(-1).conf >= .58 ? { ...clue, received: at } : null;
-      } else {
-        if (through < last - 600) return;
-        if (phrase !== words && state !== 'end') evidence = null;
-        words = phrase;
-      }
+      } else if (phrase !== words) evidence = null;
+      if (phrase !== stable || through - latest > 180) {
+        stable = phrase;
+        since = through;
+        renewed = 0;
+      } else if (through >= last) renewed++;
+      latest = through;
+      words = phrase;
+      finalWords = final;
+      fast = reliable && since >= last - 400 && through >= last ? strongEnding(phrase) : '';
+      if (final && fast && !evidence) evidence = { basis:fast, received:at, wait:3600 };
       assess();
     }
     function snapshot() {
       const quiet = last && !voice ? at - last : 0;
       return { at, quiet, state, basis, words, voice:voice || !!onset, last, confirmedAt,
-        ready:state === 'end' && !voice && !onset && quiet >= candidateMs,
+        ready:state === 'end' && !voice && !onset,
         confirmed, resumed, pauses, current, events };
     }
     return { frame, recognize, snapshot, manual: () => confirm('Marked by listener'),
-      lost: () => { if (state !== 'end') { invalidate(); words = ''; } } };
+      lost: () => {
+        if (current?.early && state === 'end') {
+          withdraw('Recognition interrupted · keep listening');
+        }
+        if (state !== 'end') { invalidate(); words = stable = ''; }
+      } };
   }
   return { rate, frameMs, pauseMs, candidateMs, create, completion, exchange };
 })();
